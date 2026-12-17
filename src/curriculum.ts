@@ -227,6 +227,28 @@ const SPECS: LevelSpec[] = [
         rh: 'E4q G4q G4q | A4q A4q A4q | G4h. | F4q F4q E4q | D4q D4q D4q | C4h.',
         lh: 'C3h. | F3h. | C3h. | F3h. | G2h. | C3h.',
       },
+      {
+        // From a printed score (Scottish song, arr. E.P.). No key signature: the B flats are written out, as printed.
+        // The repeats and the 1st/2nd endings are played out in full, since the notation has no repeat signs.
+        // Ties are not supported, so a tied note is written as two notes (G4h. G4h and the bass F3h rq).
+        id: 'my-bonnie',
+        title: 'My Bonnie Lies over the Ocean',
+        tempo: 84,
+        time: [3, 4],
+        rh:
+          // anacrusis, then the first part with its 1st ending
+          'rh C4q | A4q G4q F4q | G4q F4q D4q | C4h. | A3h C4q | A4q G4q F4q | F4q E4q F4q | G4h. | G4h C4q | ' +
+          // the first part again, now with the 2nd ending
+          'A4q G4q F4q | G4q F4q D4q | C4h. | A3h C4q | D4q G4q F4q | E4q D4q E4q | F4h. | F4h. | ' +
+          // the second part, played twice (1st ending the first time, 2nd ending the second)
+          'C4h. | F4h. | D4h. | G4h F4q | E4q E4q E4q | E4q D4q E4q | F4h G4q | A4h. | ' +
+          'C4h. | F4h. | D4h. | G4h F4q | E4q E4q E4q | E4q D4q E4q | F4h. | F4h.',
+        lh:
+          'rh. | F3h. | Bb3h. | F3h. | F3h rq | F3h. | G3h. | rq C4q B3q | C4h rq | ' +
+          'F3h. | Bb3h. | F3h. | F3h rq | Bb3h. | C4h. | rq C4q A3q | F3h. | ' +
+          'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq A3q Bb3q | C4h. | ' +
+          'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq C4q A3q | F3h.',
+      },
     ],
   },
   {
