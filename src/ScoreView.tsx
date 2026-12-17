@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
+import { addNoteNames } from './scoreNames';
 
 const EPS = 1e-3; // beats
 
@@ -14,6 +15,8 @@ export function ScoreView({ xml, highlightBeat }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [showNames, setShowNames] = useState(false);
+  const shownXml = useMemo(() => (showNames ? addNoteNames(xml) : xml), [xml, showNames]);
 
   useEffect(() => {
     const el = container.current;
@@ -27,7 +30,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
         osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg' });
-        await osmd.load(xml);
+        await osmd.load(shownXml);
         if (cancelled) return;
         osmd.render();
         osmdRef.current = osmd;
@@ -47,7 +50,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       }
       el.replaceChildren();
     };
-  }, [xml]);
+  }, [shownXml]);
 
   // Move the cursor to the step being played. The cursor visits the score in playback order,
   // but CurrentSourceTimestamp is the position as written, which is what the note list uses.
@@ -72,6 +75,10 @@ export function ScoreView({ xml, highlightBeat }: Props) {
 
   return (
     <div>
+      <label>
+        <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> arată numele notelor
+        (Do, Re, Mi…)
+      </label>
       {state === 'loading' && <p className="msg">Se desenează partitura…</p>}
       {state === 'error' && <p className="msg error">Nu am putut desena partitura. Notele au fost totuși citite.</p>}
       <div ref={container} className="score-canvas" />

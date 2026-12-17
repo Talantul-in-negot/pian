@@ -46,7 +46,6 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
   const [run, setRun] = useState<Run>(() => newRun(steps));
   const [active, setActive] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [showNames, setShowNames] = useState(false);
 
   // The MIDI handler reads this, not React state: two notes of a chord can arrive before React re-renders.
   const latest = useRef({ run, active, steps });
@@ -118,9 +117,6 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
             <option value="left">doar stânga</option>
           </select>
         </label>
-        <label>
-          <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> arată numele notelor
-        </label>
       </div>
 
       <PracticeNotices midi={midi} steps={steps} />
@@ -149,7 +145,6 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
         <div className="practice-status" aria-live="polite">
           <p className="practice-step">
             Pasul {Math.min(run.index + 1, steps.length)} din {steps.length}
-            {current && showNames && <> · Cântă: <b>{names(current.notes.filter((n) => !run.pressed.includes(n)))}</b></>}
           </p>
           {feedback && <p className={`feedback ${feedback.kind}`}>{feedback.text}</p>}
         </div>
