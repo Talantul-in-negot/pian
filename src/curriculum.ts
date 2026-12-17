@@ -7,7 +7,8 @@
  *   G4h.  a dot after the length adds half (dotted half = 3 beats, dotted quarter = 1.5 beats)
  *   rq    a rest, same lengths
  *   C3h+G3h  notes joined with + sound together (same length)
- * Every measure must add up to the time signature, or building the piece throws.
+ * Every measure must add up to the time signature, or building the piece throws. Only the first measure may be
+ * shorter (an anacrusis, or pickup): write just the notes before the first bar line, in both hands (e.g. "C4q | ...").
  * An eighth with a dot is not supported (it would need a finer grid).
  */
 
@@ -89,15 +90,23 @@ function noteXml(p: Parsed, staff: number | null): string {
     .join('');
 }
 
-function measuresOf(text: string, staff: number | null, barDivisions: number, who: string): string[] {
+interface Bar {
+  xml: string;
+  divisions: number;
+}
+
+/** The first bar may be shorter than the others (an anacrusis, or pickup); every other bar must be full. */
+function measuresOf(text: string, staff: number | null, barDivisions: number, who: string): Bar[] {
   return text.split('|').map((bar, i) => {
     const tokens = bar.trim().split(/\s+/).filter(Boolean);
     const parsed = tokens.map(parseToken);
     const sum = parsed.reduce((s, p) => s + p.length, 0);
-    if (sum !== barDivisions) {
-      throw new Error(`${who}, măsura ${i + 1}: are ${sum / DIVISIONS} timpi, trebuie ${barDivisions / DIVISIONS}`);
+    const fits = i === 0 ? sum > 0 && sum <= barDivisions : sum === barDivisions;
+    if (!fits) {
+      const need = i === 0 ? `cel mult ${barDivisions / DIVISIONS}` : `${barDivisions / DIVISIONS}`;
+      throw new Error(`${who}, măsura ${i + 1}: are ${sum / DIVISIONS} timpi, trebuie ${need}`);
     }
-    return parsed.map((p) => noteXml(p, staff)).join('');
+    return { xml: parsed.map((p) => noteXml(p, staff)).join(''), divisions: sum };
   });
 }
 
@@ -120,10 +129,15 @@ export function buildPieceXml(spec: PieceSpec): string {
     `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>` +
     `<per-minute>${spec.tempo}</per-minute></metronome></direction-type><sound tempo="${spec.tempo}"/></direction>`;
 
+  if (lh && lh[0].divisions !== rh[0].divisions) throw new Error(`${spec.id}: prima măsură are alt număr de timpi la cele două mâini`);
+  // a short first bar is an anacrusis: MusicXML numbers it 0, and the full bars start at 1
+  const pickup = rh[0].divisions < barDivisions;
+
   const body = rh
     .map((bar, i) => {
-      const left = lh ? `<backup><duration>${barDivisions}</duration></backup>${lh[i]}` : '';
-      return `<measure number="${i + 1}">${i === 0 ? first : ''}${bar}${left}</measure>`;
+      const left = lh ? `<backup><duration>${bar.divisions}</duration></backup>${lh[i].xml}` : '';
+      const attrs = i === 0 && pickup ? ' number="0" implicit="yes"' : ` number="${pickup ? i : i + 1}"`;
+      return `<measure${attrs}>${i === 0 ? first : ''}${bar.xml}${left}</measure>`;
     })
     .join('');
 
@@ -239,14 +253,14 @@ const SPECS: LevelSpec[] = [
         time: [3, 4],
         rh:
           // anacrusis, then the first part with its 1st ending
-          'rh C4q | A4q G4q F4q | G4q F4q D4q | C4h. | A3h C4q | A4q G4q F4q | F4q E4q F4q | G4h. | G4h C4q | ' +
+          'C4q | A4q G4q F4q | G4q F4q D4q | C4h. | A3h C4q | A4q G4q F4q | F4q E4q F4q | G4h. | G4h C4q | ' +
           // the first part again, now with the 2nd ending
           'A4q G4q F4q | G4q F4q D4q | C4h. | A3h C4q | D4q G4q F4q | E4q D4q E4q | F4h. | F4h. | ' +
           // the second part, played twice (1st ending the first time, 2nd ending the second)
           'C4h. | F4h. | D4h. | G4h F4q | E4q E4q E4q | E4q D4q E4q | F4h G4q | A4h. | ' +
           'C4h. | F4h. | D4h. | G4h F4q | E4q E4q E4q | E4q D4q E4q | F4h. | F4h.',
         lh:
-          'rh. | F3h. | Bb3h. | F3h. | F3h rq | F3h. | G3h. | rq C4q B3q | C4h rq | ' +
+          'rq | F3h. | Bb3h. | F3h. | F3h rq | F3h. | G3h. | rq C4q B3q | C4h rq | ' +
           'F3h. | Bb3h. | F3h. | F3h rq | Bb3h. | C4h. | rq C4q A3q | F3h. | ' +
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq A3q Bb3q | C4h. | ' +
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq C4q A3q | F3h.',

@@ -23,8 +23,8 @@ describe('the learning path', () => {
         expect(n.midi, `${piece.id} note ${n.midi}`).toBeGreaterThanOrEqual(KEY_RANGE.low);
         expect(n.midi, `${piece.id} note ${n.midi}`).toBeLessThanOrEqual(KEY_RANGE.high);
       }
-      // every measure is full: the piece ends exactly on a bar line
-      expect(score.totalBeats % score.beatsPerBar, piece.id).toBe(0);
+      // every measure is full: the piece ends exactly on a bar line (a piece with an anacrusis is one short bar longer)
+      if (!piece.xml.includes('implicit="yes"')) expect(score.totalBeats % score.beatsPerBar, piece.id).toBe(0);
     }
   });
 
@@ -73,5 +73,22 @@ describe('the notation', () => {
     const score = parseMusicXml(buildPieceXml({ ...spec, rh: 'C4h+E4h rq rq | C4w' }));
     expect(score.notes.filter((n) => n.start === 0).map((n) => n.midi)).toEqual([60, 64]);
     expect(score.notes.find((n) => n.start === 4)).toMatchObject({ midi: 60 }); // the two rests took beats 2 and 3
+  });
+});
+
+describe('anacrusis', () => {
+  const base = { id: 't', title: 'T', tempo: 80, time: [3, 4] as [number, number] };
+
+  it('lets the first measure be short, and numbers it 0', () => {
+    const xml = buildPieceXml({ ...base, rh: 'C4q | D4q E4q F4q', lh: 'rq | C3h.' });
+    expect(xml).toContain('<measure number="0" implicit="yes">');
+    expect(xml).toContain('<measure number="1">');
+    const score = parseMusicXml(xml);
+    expect(score.notes.map((n) => [n.midi, n.start])).toEqual([[48 + 12, 0], [50 + 12, 1], [52 + 12, 2], [53 + 12, 3], [48, 1]].sort((a, b) => a[1] - b[1] || a[0] - b[0]));
+  });
+
+  it('still rejects a short later measure, and different first bars in the two hands', () => {
+    expect(() => buildPieceXml({ ...base, rh: 'C4q | D4q E4q' })).toThrow(/măsura 2/);
+    expect(() => buildPieceXml({ ...base, rh: 'C4q | D4q E4q F4q', lh: 'rh | C3h.' })).toThrow(/prima măsură/);
   });
 });
