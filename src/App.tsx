@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Backdrop } from './Backdrop';
 import { LevelsPage } from './LevelsPage';
 import { MidiPage } from './MidiPage';
 import { onGoTab, type Tab } from './nav';
@@ -17,6 +18,8 @@ export default function App() {
   useEffect(() => onGoTab(setTab), []); // the robot's answers can send you to a section
 
   return (
+    <>
+      <Backdrop />
     <main>
       <h1>Pian</h1>
       <nav className="tabs" aria-label="Secțiuni">
@@ -30,5 +33,6 @@ export default function App() {
       {tab === 'scores' && <ScoresPage midi={midi} />}
       {tab === 'midi' && <MidiPage midi={midi} />}
     </main>
+    </>
   );
 }

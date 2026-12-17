@@ -100,3 +100,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .piece-history { margin: 10px 0; padding: 10px 12px; border: 1px solid #cfe3c8; border-radius: 12px; background: #fff; }
 .piece-history p { margin: 0 0 6px; }
 .history-list { margin: 0; padding-left: 1.4em; font-size: 0.9em; color: #4a5b4a; }
+
+/* the pictures behind the page */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #eef6ea; pointer-events: none; }
+.backdrop-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 3s ease-in-out; }
+.backdrop-slide.on { opacity: 1; }
+.backdrop-slide svg { width: 100%; height: 100%; display: block; opacity: 0.6; }
+.backdrop-caption { position: fixed; left: 12px; bottom: 10px; z-index: 5; margin: 0; max-width: min(70vw, 460px); pointer-events: none; font-size: 0.85rem; color: #1f2a1f; background: rgba(255, 255, 255, 0.88); border: 1px solid #cfe3c8; padding: 3px 10px; border-radius: 8px; animation: caption-in 3s ease-in-out; }
+@keyframes caption-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .backdrop-slide { transition: none; } .backdrop-caption { animation: none; } }
