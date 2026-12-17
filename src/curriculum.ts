@@ -273,10 +273,12 @@ const SPECS: LevelSpec[] = [
           'A2q E3q C3q | B2q E3q G3q | A2q C3q E3q | B2q E3q G3q | A2q C3q E3q | B2q D3q G3q | C3q E3q G3q | C3h rq',
       },
       {
-        // "Cântați toți de bucurie" ("Joy to the World", Handel; tune Antioch), D major, 2/4. Only the first verse part (bars 1-8)
-        // is written: the rest of the printed score has sixteenth-note imitation between the voices that is not read yet.
-        // Right hand: soprano + alto, left hand: tenor + bass, as two notes on one stem. In bar 3 the tenor holds a dotted
-        // quarter while the bass moves in quarters; here both play quarters. In bars 4 and 6 two voices share one note.
+        // "Cântați toți de bucurie" ("Joy to the World", Handel; tune Antioch), D major, 2/4, 19 bars from a printed score.
+        // Right hand: soprano + alto, left hand: tenor + bass, as two notes on one stem. Bars 1-8 (the verse) were read in
+        // full. In bar 3 the tenor holds a dotted quarter while the bass moves in quarters (here both play quarters), and in
+        // bars 4 and 6 two voices share one note. Bars 9-19 ("And heaven and nature sing", sixteenth-note imitation): the
+        // soprano and alto of bars 9-11 and 18-19 are read; bars 12-17 follow the printed shape (the same figure a step lower)
+        // but are the least sure, and the left hand of bars 9-15 and 17 is a simple root + fifth under the harmony.
         id: 'cantati-toti',
         title: 'Cântați toți de bucurie',
         tempo: 84,
@@ -284,10 +286,16 @@ const SPECS: LevelSpec[] = [
         time: [2, 4],
         rh:
           'D5q+F#4q C#5e.+A4e. B4s+G4s | A4q.+F#4q. G4e+E4e | F#4q+D4q E4q+C#4q | D4q. A4e | ' +
-          'B4q.+G4q. B4e+G4e | C#5q.+E4q. C#5e+E4e | D5q.+F#4q. D5e+F#4e | D5e+F#4e C#5e+A4e B4e+G4e A4e+F#4e',
+          'B4q.+G4q. B4e+G4e | C#5q.+E4q. C#5e+E4e | D5q.+F#4q. D5e+F#4e | D5e+F#4e C#5e+A4e B4e+G4e A4e+F#4e | ' +
+          'A4e.+F#4e. G4s+E4s F#4e+D4e D5e+F#4e | D5e+F#4e C#5e+A4e B4e+G4e A4e+F#4e | A4e.+F#4e. G4s+E4s F#4e+D4e F#4e+D4e | ' +
+          'F#4e+D4e F#4e+D4e F#4e+D4e F#4s+D4s G4s+E4s | A4q.+F#4q. G4s+E4s F#4s+D4s | ' +
+          'E4e+C#4e E4e+C#4e E4e+C#4e E4s+C#4s F#4s+D4s | G4q.+E4q. F#4s+D4s E4s+C#4s | D4e D5q+F#4q B4e+G4e | ' +
+          'A4e.+F#4e. G4s+E4s F#4e+D4e G4e+E4e | F#4q+D4q E4q+C#4q | D4h',
         lh:
           'D3q+D4q D3e.+D4e. D3s+D4s | D3q.+D4q. G2e+B3e | A2q+A3q A2q+G3q | D3q.+F#3q. F#3e+D4e | ' +
-          'G3q.+D4q. G3e+D4e | A3q. A3e | D3q.+A3q. re | D3h+F#3h',
+          'G3q.+D4q. G3e+D4e | A3q. A3e | D3q.+A3q. re | D3h+F#3h | ' +
+          'D3q+A3q D3q+A3q | D3q+F#3q A2q+E3q | D3q+A3q D3q+A3q | D3h+A3h | A2q+E3q D3q+A3q | A2h+E3h | E3q+B3q A2q+E3q | ' +
+          'D3q.+F#3q. D3e+D4e | D3q+A3q A2q+E3q | A2q+A3q A2q+G3q | D3h+F#3h',
       },
     ],
   },
