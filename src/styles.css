@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #1f2a1f;
+  background: #eef6ea;
+}
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 0 0 8px; font-size: 1.6rem; }
+.lead { margin: 0 0 20px; color: #4a5b4a; }
+
+button.primary {
+  font: inherit; font-weight: 600; cursor: pointer;
+  background: #4a8b3c; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px;
+}
+button.primary:hover { background: #3d7731; }
+button.primary:focus-visible { outline: 3px solid #1f2a1f; outline-offset: 2px; }
+
+.msg { padding: 10px 14px; border-radius: 10px; background: #fff; border: 1px solid #cfe3c8; }
+.msg.ok { border-color: #4a8b3c; }
+.msg.warn { border-color: #c98a00; background: #fff8e6; }
+.msg.error { border-color: #b3261e; background: #fdeceb; }
+
+.keyboard { position: relative; height: 150px; margin: 20px 0 8px; user-select: none; }
+.key { position: absolute; top: 0; box-sizing: border-box; border-radius: 0 0 4px 4px; }
+.key.white { height: 100%; background: #fff; border: 1px solid #8a9a86; }
+.key.black { height: 62%; background: #1f2a1f; z-index: 1; }
+.key.black.down { border: 1px solid #1f2a1f; }
+
+.held { font-weight: 600; min-height: 1.5em; }
+.log { list-style: none; margin: 8px 0 0; padding: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; color: #4a5b4a; }
+.log li { padding: 2px 0; border-bottom: 1px dashed #cfe3c8; }

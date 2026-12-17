@@ -1,0 +1,30 @@
+# Pian
+
+Aplicație web pentru învățarea pianului: copilul cântă pe orgă, aplicația compară ce a cântat cu partitura.
+Prima etapă este o pagină de test care confirmă că orga (Yamaha PSR-EW410) comunică cu laptopul prin MIDI.
+
+## Rulare
+
+```
+npm install
+npm run dev      # http://localhost:5173/pian/
+npm test
+npm run build
+```
+
+Conectează orga cu un cablu USB-A la USB-B în portul **USB TO HOST**, deschide aplicația în **Chrome sau Edge**
+și apasă „Conectează orga”. Web MIDI nu există în Safari (nici pe iPad) și nici în Firefox fără extensie.
+
+## Structură
+
+- `src/midi.ts` – funcții pure: parsare mesaje MIDI (note on/off, canal 1-16), nume de note, ambitus 76 de clape (E1–G7). Testate.
+- `src/useMidi.ts` – conectare la toate intrările MIDI (ascultă toate canalele, pentru modurile Split/Dual), note ținute, jurnal.
+- `src/Keyboard.tsx` – claviatura vizuală, cu clapele apăsate evidențiate după forța atingerii.
+
+## Plan
+
+1. Test conexiune MIDI (gata)
+2. Încărcare partituri MusicXML și MIDI, afișarea partiturii
+3. Modul „așteaptă”, apoi tempo și scor cu note colorate
+4. Niveluri, stele, progres
+5. Mai târziu: microfon pentru pian acustic, import din poză/PDF (OMR)
