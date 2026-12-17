@@ -74,3 +74,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tempo-note { color: #4a5b4a; }
 .hint { margin: 4px 0 8px; color: #4a5b4a; font-size: 0.92rem; }
 .countdown { margin: 4px 0; font-size: 3rem; font-weight: 700; color: #2f6125; line-height: 1; }
+
+.level { margin: 0 0 12px; padding: 10px 14px; background: #fff; border: 1px solid #cfe3c8; border-radius: 12px; }
+.level.locked { opacity: 0.8; }
+.level h2 { margin: 0; font-size: 1.1rem; }
+.level-stars { color: #7a5200; font-weight: 600; font-size: 0.95rem; }
+.level-goal { margin: 2px 0 8px; color: #4a5b4a; font-size: 0.95rem; }
+.piece-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.piece { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 12px; border: 1px solid #cfe3c8; background: #f6faf3; color: inherit; text-align: left; }
+.piece:hover:not(:disabled) { background: #e3f1dd; }
+.piece.active { border-color: #4a8b3c; box-shadow: 0 0 0 2px #cfe3c8; background: #fff; }
+.piece:focus-visible { outline: 3px solid #1f2a1f; outline-offset: 2px; }
+.piece-title { font-weight: 600; }
+.stars { color: #c98a00; letter-spacing: 2px; }
+.current { margin-top: 16px; }
+.current h2 { margin: 0 0 4px; font-size: 1.3rem; }

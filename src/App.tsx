@@ -1,25 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { LevelsPage } from './LevelsPage';
 import { MidiPage } from './MidiPage';
+import { onGoTab, type Tab } from './nav';
 import { ScoresPage } from './ScoresPage';
 import { useMidi } from './useMidi';
 
-type Tab = 'scores' | 'midi';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'levels', label: 'Niveluri' },
+  { id: 'scores', label: 'Partituri' },
+  { id: 'midi', label: 'Test orgă (MIDI)' },
+];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('scores');
+  const [tab, setTab] = useState<Tab>('levels');
   const midi = useMidi(); // one connection for the whole app, so it survives switching sections
+  useEffect(() => onGoTab(setTab), []); // the robot's answers can send you to a section
+
   return (
     <main>
       <h1>Pian</h1>
       <nav className="tabs" aria-label="Secțiuni">
-        <button aria-current={tab === 'scores' ? 'page' : undefined} onClick={() => setTab('scores')}>
-          Partituri
-        </button>
-        <button aria-current={tab === 'midi' ? 'page' : undefined} onClick={() => setTab('midi')}>
-          Test orgă (MIDI)
-        </button>
+        {TABS.map((t) => (
+          <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
       </nav>
-      {tab === 'scores' ? <ScoresPage midi={midi} /> : <MidiPage midi={midi} />}
+      {tab === 'levels' && <LevelsPage midi={midi} />}
+      {tab === 'scores' && <ScoresPage midi={midi} />}
+      {tab === 'midi' && <MidiPage midi={midi} />}
     </main>
   );
 }

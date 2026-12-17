@@ -3,6 +3,7 @@ import { startMetronome, type Metronome } from './metronome';
 import { noteName } from './midi';
 import { isConnected, PracticeNotices } from './PracticeNotices';
 import { buildSteps, type Hand, type Step } from './practice';
+import type { Result } from './progress';
 import type { Score } from './score';
 import {
   expectedTime,
@@ -36,11 +37,13 @@ interface Props {
   score: Score;
   midi: MidiApi;
   onBeat: (beat: number | null) => void;
+  /** Called once when a run ends on its own (not when stopped). */
+  onResult?: (result: Result) => void;
 }
 
 const SPEEDS = [0.5, 0.75, 1];
 
-export function RhythmPanel({ score, midi, onBeat }: Props) {
+export function RhythmPanel({ score, midi, onBeat, onResult }: Props) {
   const [hand, setHand] = useState<Hand>('both');
   const [speed, setSpeed] = useState(0.75);
   const steps = useMemo(() => buildSteps(score.notes, hand), [score, hand]);
@@ -49,6 +52,8 @@ export function RhythmPanel({ score, midi, onBeat }: Props) {
   const [last, setLast] = useState<Last | null>(null);
   const [summary, setSummary] = useState<RhythmSummary | null>(null);
   const session = useRef<Session | null>(null);
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
 
   const bpm = Math.round(score.tempo * speed);
   const connected = isConnected(midi);
@@ -67,8 +72,10 @@ export function RhythmPanel({ score, midi, onBeat }: Props) {
   function finish() {
     const s = halt();
     if (!s) return;
-    setSummary(summarizeRhythm(s.run, s.steps, s.cfg));
+    const result = summarizeRhythm(s.run, s.steps, s.cfg);
+    setSummary(result);
     setPhase('finished');
+    onResultRef.current?.({ mode: 'tempo', percent: result.percent, speed, hand });
     setCountdown(null);
     onBeat(null);
   }

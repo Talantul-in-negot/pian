@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { noteName } from './midi';
 import { isConnected, PracticeNotices } from './PracticeNotices';
 import { buildSteps, newRun, pressNote, summarize, type Hand, type Outcome, type Run, type Step } from './practice';
+import type { Result } from './progress';
 import type { Score } from './score';
 import type { MidiApi } from './useMidi';
 
@@ -35,9 +36,11 @@ interface Props {
   midi: MidiApi;
   /** Tells the score where to put the cursor (quarter-note beat), or null to hide it. */
   onBeat: (beat: number | null) => void;
+  /** Called once when the piece is played to the end. */
+  onResult?: (result: Result) => void;
 }
 
-export function PracticePanel({ score, midi, onBeat }: Props) {
+export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
   const [hand, setHand] = useState<Hand>('both');
   const steps = useMemo(() => buildSteps(score.notes, hand), [score, hand]);
   const [run, setRun] = useState<Run>(() => newRun(steps));
@@ -89,6 +92,18 @@ export function PracticePanel({ score, midi, onBeat }: Props) {
   }
 
   const summary = summarize(run, steps);
+
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!summary.finished) {
+      reported.current = false;
+    } else if (active && !reported.current) {
+      reported.current = true;
+      onResultRef.current?.({ mode: 'wait', percent: summary.percent, speed: 1, hand });
+    }
+  }, [summary.finished, summary.percent, active, hand]);
   const current = active && !summary.finished ? steps[run.index] : null;
   const connected = isConnected(midi);
 

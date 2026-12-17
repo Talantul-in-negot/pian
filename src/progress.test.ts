@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { Level, Piece } from './curriculum';
+import {
+  applyResult, isUnlocked, levelStatus, loadProgress, nextPiece, saveProgress, starsFor, type Progress, type Result,
+} from './progress';
+
+const piece = (id: string, level: number): Piece => ({ id, title: id, level, tempo: 80, xml: '' });
+// level 1: a, b   level 2: c, d
+const path = [piece('a', 1), piece('b', 1), piece('c', 2), piece('d', 2)];
+const levels: Level[] = [
+  { id: 1, title: 'L1', goal: '', pieces: path.slice(0, 2) },
+  { id: 2, title: 'L2', goal: '', pieces: path.slice(2) },
+];
+
+const wait = (percent: number, hand: Result['hand'] = 'both'): Result => ({ mode: 'wait', percent, speed: 1, hand });
+const tempo = (percent: number, speed = 0.75, hand: Result['hand'] = 'both'): Result => ({ mode: 'tempo', percent, speed, hand });
+
+describe('starsFor', () => {
+  it('gives wait mode 1 star for finishing and 2 for 85% or more', () => {
+    expect(starsFor(wait(0))).toBe(1);
+    expect(starsFor(wait(84))).toBe(1);
+    expect(starsFor(wait(85))).toBe(2);
+    expect(starsFor(wait(100))).toBe(2);
+  });
+
+  it('gives tempo mode 1, 2 or 3 stars by rhythm, and the third needs 75% speed or more', () => {
+    expect(starsFor(tempo(39))).toBe(0);
+    expect(starsFor(tempo(40))).toBe(1);
+    expect(starsFor(tempo(60))).toBe(2);
+    expect(starsFor(tempo(90, 0.75))).toBe(3);
+    expect(starsFor(tempo(90, 1))).toBe(3);
+    expect(starsFor(tempo(90, 0.5))).toBe(2); // slow: still very good, but not the top
+  });
+
+  it('counts only runs with both hands', () => {
+    expect(starsFor(wait(100, 'right'))).toBe(0);
+    expect(starsFor(tempo(100, 1, 'left'))).toBe(0);
+  });
+});
+
+describe('unlocking', () => {
+  it('opens the first piece, and the next one only after 2 stars', () => {
+    expect(isUnlocked({}, path, 'a')).toBe(true);
+    expect(isUnlocked({}, path, 'b')).toBe(false);
+    const one: Progress = { a: { stars: 1, bestWait: 50, bestTempo: 0, plays: 1 } };
+    expect(isUnlocked(one, path, 'b')).toBe(false);
+    expect(isUnlocked({ a: { ...one.a, stars: 2 } }, path, 'b')).toBe(true);
+    expect(isUnlocked({}, path, 'nope')).toBe(false);
+  });
+});
+
+describe('applyResult', () => {
+  it('records stars, bests and plays without touching the input', () => {
+    const start: Progress = {};
+    const r = applyResult(start, path, 'a', wait(70));
+    expect(start).toEqual({});
+    expect(r).toMatchObject({ gained: 1, stars: 1, unlocked: null, newLevel: false, levelComplete: false });
+    expect(r.progress.a).toEqual({ stars: 1, bestWait: 70, bestTempo: 0, plays: 1 });
+  });
+
+  it('never lowers stars or bests when a later run is worse', () => {
+    const good = applyResult({}, path, 'a', tempo(95)).progress;
+    const worse = applyResult(good, path, 'a', wait(10));
+    expect(worse.stars).toBe(3);
+    expect(worse.gained).toBe(0);
+    expect(worse.progress.a).toMatchObject({ stars: 3, bestTempo: 95, bestWait: 10, plays: 2 });
+  });
+
+  it('reports the piece a result opens', () => {
+    const r = applyResult({}, path, 'a', wait(90));
+    expect(r.unlocked?.id).toBe('b');
+    expect(r.newLevel).toBe(false);
+    // a second good run does not "open" it again
+    expect(applyResult(r.progress, path, 'a', wait(95)).unlocked).toBeNull();
+  });
+
+  it('flags a new level and a completed level', () => {
+    const afterA = applyResult({}, path, 'a', wait(90)).progress;
+    const r = applyResult(afterA, path, 'b', wait(90)); // b is the last piece of level 1
+    expect(r.unlocked?.id).toBe('c');
+    expect(r.newLevel).toBe(true);
+    expect(r.levelComplete).toBe(true);
+    expect(applyResult(r.progress, path, 'b', wait(95)).levelComplete).toBe(false); // only once
+  });
+
+  it('gives nothing for one hand only, but still counts the play', () => {
+    const r = applyResult({}, path, 'a', wait(100, 'right'));
+    expect(r).toMatchObject({ gained: 0, stars: 0, unlocked: null });
+    expect(r.progress.a).toEqual({ stars: 0, bestWait: 0, bestTempo: 0, plays: 1 });
+  });
+});
+
+describe('level status and where to continue', () => {
+  it('summarises a level', () => {
+    const p: Progress = { a: { stars: 3, bestWait: 0, bestTempo: 90, plays: 1 }, b: { stars: 2, bestWait: 90, bestTempo: 0, plays: 1 } };
+    expect(levelStatus(p, path, levels[0])).toEqual({ unlocked: true, stars: 5, maxStars: 6, complete: true });
+    expect(levelStatus(p, path, levels[1])).toEqual({ unlocked: true, stars: 0, maxStars: 6, complete: false });
+    expect(levelStatus({}, path, levels[1]).unlocked).toBe(false);
+  });
+
+  it('continues at the first open piece without enough stars', () => {
+    expect(nextPiece({}, path).id).toBe('a');
+    const p = applyResult({}, path, 'a', wait(90)).progress;
+    expect(nextPiece(p, path).id).toBe('b');
+    const done = ['a', 'b', 'c', 'd'].reduce((acc, id) => applyResult(acc, path, id, wait(90)).progress, {} as Progress);
+    expect(nextPiece(done, path).id).toBe('d'); // finished everything: stay on the last
+  });
+});
+
+describe('saving', () => {
+  const memory = (): Storage => {
+    const m = new Map<string, string>();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) } as Storage;
+  };
+
+  it('round-trips', () => {
+    const s = memory();
+    const p = applyResult({}, path, 'a', tempo(90)).progress;
+    expect(saveProgress(p, s)).toBe(true);
+    expect(loadProgress(s)).toEqual(p);
+  });
+
+  it('ignores damaged or nonsensical saved data', () => {
+    const s = memory();
+    s.setItem('pian.progress.v1', 'not json');
+    expect(loadProgress(s)).toEqual({});
+    s.setItem('pian.progress.v1', JSON.stringify({ a: { stars: 9 }, b: 'x', c: { stars: 2 } }));
+    expect(loadProgress(s)).toEqual({ c: { stars: 2, bestWait: 0, bestTempo: 0, plays: 0 } });
+  });
+
+  it('reports a full storage', () => {
+    const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } } as unknown as Storage;
+    expect(saveProgress({}, full)).toBe(false);
+  });
+});
