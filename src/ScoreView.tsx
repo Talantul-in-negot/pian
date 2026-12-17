@@ -29,7 +29,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       try {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
-        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg' });
+        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false });
         await osmd.load(shownXml);
         if (cancelled) return;
         osmd.render();
@@ -68,6 +68,11 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       cursor.show();
       if (beat() > highlightBeat + EPS) cursor.reset();
       while (!iterator.EndReached && beat() < highlightBeat - EPS) cursor.next();
+      // keep the cursor in view, but only scroll when it has left the screen (not on every note), and gently
+      const box = cursor.cursorElement?.getBoundingClientRect();
+      if (box && (box.top < 90 || box.bottom > window.innerHeight - 90)) {
+        window.scrollBy({ top: box.top - window.innerHeight / 3, behavior: 'smooth' });
+      }
     } catch {
       /* the cursor is a visual aid only; practice still works without it */
     }
