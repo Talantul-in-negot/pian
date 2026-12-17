@@ -1,18 +1,22 @@
 import { useMemo, useRef, useState } from 'react';
 import { SAMPLE_XML } from './sample';
+import { PracticePanel } from './PracticePanel';
 import { extractXml, parseMusicXml, ScoreError } from './score';
 import { loadScores, saveScores, type ScoreRecord } from './scoreStore';
 import { ScoreView } from './ScoreView';
+import type { MidiApi } from './useMidi';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function ScoresPage() {
+export function ScoresPage({ midi }: { midi: MidiApi }) {
   const [scores, setScores] = useState<ScoreRecord[]>(() => loadScores());
   const [selectedId, setSelectedId] = useState<string | null>(() => loadScores()[0]?.id ?? null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [practiceFor, setPracticeFor] = useState<string | null>(null);
+  const [beat, setBeat] = useState<number | null>(null);
 
   const selected = scores.find((s) => s.id === selectedId) ?? null;
   const summary = useMemo(() => {
@@ -120,13 +124,25 @@ export function ScoresPage() {
       {selected && (
         <section>
           {summary && (
+            <div className="score-head">
             <p className="score-info">
               {plural(summary.notes.length, 'notă', 'note')} · {plural(summary.measures, 'măsură', 'măsuri')} · tempo{' '}
               {Math.round(summary.tempo)} · mâna dreaptă {summary.notes.filter((n) => n.staff === 1).length}, mâna stângă{' '}
               {summary.notes.filter((n) => n.staff === 2).length}
             </p>
+              <button
+                className="secondary"
+                aria-pressed={practiceFor === selected.id}
+                onClick={() => setPracticeFor(practiceFor === selected.id ? null : selected.id)}
+              >
+                {practiceFor === selected.id ? 'Închide exersarea' : 'Exersează'}
+              </button>
+            </div>
           )}
-          <ScoreView xml={selected.xml} />
+          {summary && practiceFor === selected.id && (
+            <PracticePanel key={selected.id} score={summary} midi={midi} onBeat={setBeat} />
+          )}
+          <ScoreView xml={selected.xml} highlightBeat={practiceFor === selected.id ? beat : null} />
         </section>
       )}
     </>

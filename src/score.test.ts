@@ -68,6 +68,17 @@ describe('parseMusicXml', () => {
     expect(s.measures).toBe(2);
   });
 
+  it('numbers notes by the printed measure number, so a pickup measure is 0', () => {
+    const m = (no: string, body: string) =>
+      `<measure number="${no}"><attributes><divisions>1</divisions></attributes>${body}</measure>`;
+    const xml = `<score-partwise><part id="P1">${m('0', n('C', 4, 1))}${m('1', n('D', 4, 4))}${m('2a', n('E', 4, 4))}</part></score-partwise>`;
+    expect(parseMusicXml(xml).notes.map((x) => [x.midi, x.measure])).toEqual([
+      [60, 0],
+      [62, 1],
+      [64, 3], // a non-numeric label falls back to the position
+    ]);
+  });
+
   it('uses the default tempo and the fallback title when there are none', () => {
     const s = parseMusicXml(wrap(n('C', 4, 1)), 'Piesa mea');
     expect(s.tempo).toBe(100);

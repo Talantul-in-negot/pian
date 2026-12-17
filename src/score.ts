@@ -14,6 +14,8 @@ export interface ScoreNote {
   part: number;
   /** Staff within the part; a piano part has 1 (right hand) and 2 (left hand). */
   staff: number;
+  /** Measure number as printed on the score (the measure's number attribute, or its position). */
+  measure: number;
 }
 
 export interface Score {
@@ -85,6 +87,8 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
 
     for (const measure of kids(part, 'measure')) {
       measures++;
+      const printed = measure.getAttribute('number') ?? '';
+      const measureNo = /^\d+$/.test(printed) ? Number(printed) : measures;
       let pos = 0; // beats since the start of this measure
       let maxPos = 0;
       let lastStart = 0; // start of the previous note, where a chord note lands
@@ -140,7 +144,7 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
               open.duration = absStart + duration - open.start;
               if (!ties.has('start')) openTies.delete(key);
             } else {
-              const note: ScoreNote = { midi, start: absStart, duration, part: partIndex, staff };
+              const note: ScoreNote = { midi, start: absStart, duration, part: partIndex, staff, measure: measureNo };
               notes.push(note);
               if (ties.has('start')) openTies.set(key, note);
             }

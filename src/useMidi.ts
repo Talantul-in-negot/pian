@@ -3,6 +3,8 @@ import { noteName, parseMidiMessage, type MidiEvent } from './midi';
 
 export type MidiStatus = 'idle' | 'unsupported' | 'requesting' | 'ready' | 'denied';
 
+export type MidiListener = (ev: MidiEvent) => void;
+
 export interface LogEntry {
   id: number;
   time: number;
@@ -24,11 +26,21 @@ export function useMidi() {
   const [log, setLog] = useState<LogEntry[]>([]);
   const accessRef = useRef<MIDIAccess | null>(null);
   const nextId = useRef(0);
+  const listeners = useRef(new Set<MidiListener>());
+
+  /** Get every note event as it happens. Returns the function that stops listening. */
+  const subscribe = useCallback((fn: MidiListener) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
+  }, []);
 
   const onMessage = useCallback((e: MIDIMessageEvent) => {
     if (!e.data) return;
     const ev: MidiEvent | null = parseMidiMessage(e.data);
     if (!ev) return;
+    listeners.current.forEach((fn) => fn(ev));
     setHeld((prev) => {
       const next = new Map(prev);
       if (ev.type === 'noteOn') next.set(ev.note, ev.velocity);
@@ -78,5 +90,7 @@ export function useMidi() {
     [],
   );
 
-  return { status, inputs, held, log, connect };
+  return { status, inputs, held, log, connect, subscribe };
 }
+
+export type MidiApi = ReturnType<typeof useMidi>;

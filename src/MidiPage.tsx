@@ -1,9 +1,9 @@
 import { Keyboard } from './Keyboard';
 import { noteName } from './midi';
-import { useMidi } from './useMidi';
+import type { MidiApi } from './useMidi';
 
-export function MidiPage() {
-  const { status, inputs, held, log, connect } = useMidi();
+export function MidiPage({ midi }: { midi: MidiApi }) {
+  const { status, inputs, held, log, connect } = midi;
   const heldNotes = [...held.keys()].sort((a, b) => a - b).map(noteName);
 
   return (

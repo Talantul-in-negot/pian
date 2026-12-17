@@ -56,3 +56,17 @@ button.primary:focus-visible { outline: 3px solid #1f2a1f; outline-offset: 2px; 
 .link-danger { font: inherit; cursor: pointer; background: none; border: 0; color: #b3261e; text-decoration: underline; padding: 4px; }
 .score-info { color: #4a5b4a; margin: 8px 0; }
 .score-canvas { background: #fff; border: 1px solid #cfe3c8; border-radius: 12px; padding: 8px; overflow-x: auto; min-height: 80px; }
+
+.score-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.score-head .score-info { margin: 0; }
+.practice { background: #fff; border: 1px solid #4a8b3c; border-radius: 12px; padding: 12px 16px; margin: 0 0 12px; }
+.practice-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 6px 0; }
+.practice select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #8a9a86; }
+.practice-step { margin: 8px 0 4px; font-size: 1.05rem; }
+.feedback { margin: 4px 0; padding: 8px 12px; border-radius: 10px; font-weight: 600; }
+.feedback.ok { background: #e3f1dd; color: #2f6125; }
+.feedback.partial { background: #fff8e6; color: #7a5200; }
+.feedback.wrong { background: #fdeceb; color: #b3261e; }
+.result { background: #eef6ea; border-radius: 10px; padding: 8px 16px; margin-top: 8px; }
+.result h2 { margin: 4px 0; font-size: 1.3rem; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
