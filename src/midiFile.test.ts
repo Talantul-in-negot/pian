@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { midiScoreToMusicXml, parseMidiFile } from './midiFile';
+import { parseMusicXml } from './score';
+
+const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+/** A format-0 file, 96 ticks per quarter: C4, E4 (a quarter each) then the chord C4+G4 for a half, tempo 120. */
+function tinyMidi(): Uint8Array {
+  const track = [
+    0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, // tempo: 500000 us per quarter
+    0, 0x90, 60, 80, 96, 0x80, 60, 0, // C4, one quarter
+    0, 0x90, 64, 80, 96, 0x80, 64, 0, // E4, one quarter
+    0, 0x90, 60, 80, 0, 0x90, 67, 80, 0x81, 0x40, 0x80, 60, 0, 0, 0x80, 67, 0, // C4+G4, a half
+    0, 0xff, 0x2f, 0,
+  ];
+  return new Uint8Array([...ascii('MThd'), ...u32(6), 0, 0, 0, 1, 0, 96, ...ascii('MTrk'), ...u32(track.length), ...track]);
+}
+
+describe('importing a MIDI file', () => {
+  it('reads notes, chords and tempo', () => {
+    const s = parseMidiFile(tinyMidi(), 'Mic');
+    expect(s.tempo).toBeCloseTo(120);
+    expect(s.notes.map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [60, 0, 1], [64, 1, 1], [60, 2, 2], [67, 2, 2],
+    ]);
+    expect(s.totalBeats).toBe(4);
+    expect(s.measures).toBe(1);
+  });
+
+  it('becomes a score the app can read, with the same notes', () => {
+    const score = parseMusicXml(midiScoreToMusicXml(parseMidiFile(tinyMidi(), 'Mic')));
+    expect(score.notes.map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [60, 0, 1], [64, 1, 1], [60, 2, 2], [67, 2, 2],
+    ]);
+  });
+
+  it('rejects files that are not MIDI, truncated, or empty', () => {
+    expect(() => parseMidiFile(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]))).toThrow(/invalid/i);
+    expect(() => parseMidiFile(tinyMidi().slice(0, 30))).toThrow();
+    const empty = [...ascii('MThd'), ...u32(6), 0, 0, 0, 1, 0, 96, ...ascii('MTrk'), ...u32(4), 0, 0xff, 0x2f, 0];
+    expect(() => parseMidiFile(new Uint8Array(empty))).toThrow(/nu conține note/);
+  });
+});
