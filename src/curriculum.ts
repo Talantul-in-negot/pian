@@ -3,13 +3,13 @@
  * so they go through exactly the same parser, score view and practice modes as an uploaded file.
  *
  * Notation, one string per hand, measures separated by "|", notes by spaces:
- *   E4q   note: letter, optional # or b, octave (C4 = middle C), length w h q e (whole, half, quarter, eighth)
- *   G4h.  a dot after the length adds half (dotted half = 3 beats, dotted quarter = 1.5 beats)
+ *   E4q   note: letter, optional # or b, octave (C4 = middle C), length w h q e s (whole, half, quarter, eighth, sixteenth)
+ *   G4h.  a dot after the length adds half (dotted half = 3 beats, dotted quarter = 1.5, dotted eighth = 0.75)
  *   rq    a rest, same lengths
  *   C3h+G3h  notes joined with + sound together (same length)
  * Every measure must add up to the time signature, or building the piece throws. Only the first measure may be
  * shorter (an anacrusis, or pickup): write just the notes before the first bar line, in both hands (e.g. "C4q | ...").
- * An eighth with a dot is not supported (it would need a finer grid).
+ * A sixteenth with a dot is not supported (it would need a finer grid).
  */
 
 export interface PieceSpec {
@@ -42,11 +42,11 @@ export interface Level {
   pieces: Piece[];
 }
 
-const DIVISIONS = 2; // per quarter note, so an eighth is 1
-const BASE: Record<string, number> = { w: 8, h: 4, q: 2, e: 1 };
-const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth' };
-const NOTE_RE = /^([A-G])([#b]?)(\d)([whqe])(\.?)$/;
-const REST_RE = /^r([whqe])(\.?)$/;
+const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
+const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
+const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
+const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)$/;
+const REST_RE = /^r([whqes])(\.?)$/;
 
 interface Parsed {
   pitches: { step: string; alter: number; octave: number }[]; // empty = rest
@@ -271,6 +271,23 @@ const SPECS: LevelSpec[] = [
         lh:
           'rq | C3q E3q G3q | C3q G3q F3q | E3q D3q F3q | E3q G3q F3q | E3q D3q F3q | E3q F3q G3q | E3q E3q D3q | C3h rq | ' +
           'A2q E3q C3q | B2q E3q G3q | A2q C3q E3q | B2q E3q G3q | A2q C3q E3q | B2q D3q G3q | C3q E3q G3q | C3h rq',
+      },
+      {
+        // "Cântați toți de bucurie" ("Joy to the World", Handel; tune Antioch), D major, 2/4. Only the first verse part (bars 1-8)
+        // is written: the rest of the printed score has sixteenth-note imitation between the voices that is not read yet.
+        // Right hand: soprano + alto, left hand: tenor + bass, as two notes on one stem. In bar 3 the tenor holds a dotted
+        // quarter while the bass moves in quarters; here both play quarters. In bars 4 and 6 two voices share one note.
+        id: 'cantati-toti',
+        title: 'Cântați toți de bucurie',
+        tempo: 84,
+        fifths: 2,
+        time: [2, 4],
+        rh:
+          'D5q+F#4q C#5e.+A4e. B4s+G4s | A4q.+F#4q. G4e+E4e | F#4q+D4q E4q+C#4q | D4q. A4e | ' +
+          'B4q.+G4q. B4e+G4e | C#5q.+E4q. C#5e+E4e | D5q.+F#4q. D5e+F#4e | D5e+F#4e C#5e+A4e B4e+G4e A4e+F#4e',
+        lh:
+          'D3q+D4q D3e.+D4e. D3s+D4s | D3q.+D4q. G2e+B3e | A2q+A3q A2q+G3q | D3q.+F#3q. F#3e+D4e | ' +
+          'G3q.+D4q. G3e+D4e | A3q. A3e | D3q.+A3q. re | D3h+F#3h',
       },
     ],
   },

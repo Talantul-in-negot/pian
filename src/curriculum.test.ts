@@ -58,10 +58,18 @@ describe('the notation', () => {
     expect(() => buildPieceXml({ ...spec, rh: 'C4q C4q C4q C4q | C4q C4q C4q' })).toThrow(/măsura 2.*3 timpi, trebuie 4/);
   });
 
-  it('rejects unknown notes, a dotted eighth and chords of mixed lengths', () => {
+  it('rejects unknown notes, a dotted sixteenth and chords of mixed lengths', () => {
     expect(() => buildPieceXml({ ...spec, rh: 'H4q C4q C4h' })).toThrow(/necunoscută/);
-    expect(() => buildPieceXml({ ...spec, rh: 'C4e. C4q C4h' })).toThrow(/suportată/);
+    expect(() => buildPieceXml({ ...spec, rh: 'C4s. C4q C4h' })).toThrow(/suportată/);
     expect(() => buildPieceXml({ ...spec, rh: 'C4q+E4h C4h C4q' })).toThrow(/aceeași durată/);
+  });
+
+  it('writes sixteenths and dotted eighths', () => {
+    const score = parseMusicXml(buildPieceXml({ ...spec, rh: 'D5q C5e. B4s | A4q. G4e', time: [2, 4] }));
+    expect(score.beatsPerBar).toBe(2);
+    expect(score.notes.map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [74, 0, 1], [72, 1, 0.75], [71, 1.75, 0.25], [69, 2, 1.5], [67, 3.5, 0.5],
+    ]);
   });
 
   it('rejects hands with different numbers of measures', () => {

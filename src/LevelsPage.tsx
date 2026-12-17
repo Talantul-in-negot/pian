@@ -7,6 +7,7 @@ import {
   applyResult, isUnlocked, levelStatus, loadProgress, nextPiece, saveProgress, starsOf, STARS_TO_UNLOCK, type Progress, type Result,
 } from './progress';
 import { robotCelebrate, robotReact } from './robot';
+import { recordRun } from './shared';
 import { parseMusicXml } from './score';
 import { ScoreView } from './ScoreView';
 import type { MidiApi } from './useMidi';
@@ -74,6 +75,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
       setProgress(applied.progress);
       setSaveFailed(!saveProgress(applied.progress));
       robotReact(r.percent);
+      recordRun(piece, r, applied.stars, applied.gained > 0 && applied.stars === applied.gained);
 
       if (r.hand !== 'both') {
         setOutcome({ text: 'Ai exersat o singură mână. Stelele se dau când cânți cu ambele mâini.', next: null });

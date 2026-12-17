@@ -1,6 +1,4 @@
-import { PATH } from './curriculum';
 import { goTab, type Tab } from './nav';
-import { loadProgress, starsOf } from './progress';
 
 /**
  * The shared robot (shared/robotel.v2.js, the same one as in the other Talantul în negoț apps).
@@ -25,40 +23,11 @@ interface Faq {
   /** Matched against the question written without diacritics, in lower case. */
   pattern: RegExp;
   question: string;
-  /** Text, or a function when the answer depends on the learner (read when the question is asked). */
-  answer: string | (() => string);
+  answer: string;
   go?: { tab: Tab; label: string };
 }
 
-/** The learner's own numbers, from the saved progress: stars, pieces tried, best results. */
-export function statistics(): string {
-  const progress = loadProgress();
-  const total = PATH.length * 3;
-  const earned = PATH.reduce((sum, p) => sum + starsOf(progress, p.id), 0);
-  const tried = PATH.filter((p) => (progress[p.id]?.plays ?? 0) > 0);
-  if (tried.length === 0) return `Încă n-ai cântat nicio piesă. Ai 0 din ${total} stele. Alege o piesă și apasă „Începe”.`;
-  const plays = tried.reduce((sum, p) => sum + progress[p.id].plays, 0);
-  const lines = tried.map((p) => {
-    const r = progress[p.id];
-    return `${p.title}: ${starsOf(progress, p.id)} din 3 stele, cel mai bun rezultat ${Math.max(r.bestWait, r.bestTempo)}%, cântată de ${r.plays} ori`;
-  });
-  return `Ai ${earned} din ${total} stele, ai încercat ${tried.length} din ${PATH.length} piese și ai cântat de ${plays} ori în total. ${lines.join('. ')}.`;
-}
-
 export const FAQS: Faq[] = [
-  {
-    pattern: /statistic|progres|rezultat|cum ma descurc|cate stele|cat am|cate piese|ce am cantat|istoric/,
-    question: 'Cum mă descurc? (statistici)',
-    answer: statistics,
-    go: { tab: 'levels', label: 'Vezi piesele' },
-  },
-  {
-    pattern: /orga|conect|usb|midi|cablu|nu vede|nu merge/,
-    question: 'Cum conectez orga?',
-    answer:
-      'Leagă orga la laptop cu un cablu USB, în portul „USB TO HOST”, și pornește-o. Deschide aplicația în Chrome sau Edge, apasă „Conectează orga” și permite accesul la MIDI. Dacă nu o găsește, închide alte programe muzicale deschise.',
-    go: { tab: 'midi', label: 'Testează orga' },
-  },
   {
     pattern: /stea|stele|steluta|puncte|scor/,
     question: 'Cum primesc stele?',
@@ -112,7 +81,7 @@ export function startRobot(): void {
       'div',
       { class: 'helper-card' },
       h('p', {}, h('b', {}, f.question)),
-      h('p', {}, typeof f.answer === 'function' ? f.answer() : f.answer),
+      h('p', {}, f.answer),
       f.go
         ? h(
             'button',
@@ -139,7 +108,7 @@ export function startRobot(): void {
 
   R.init({
     titlu: 'Întreabă-mă',
-    subtitlu: 'Te ajut cu pianul: orga, stelele, statisticile și partiturile.',
+    subtitlu: 'Te ajut cu pianul: orga, stelele, partiturile și statisticile.',
     placeholder: 'Scrie întrebarea ta (ex: cum conectez orga?)',
     nota: 'Răspunsurile sunt pregătite în aplicație. Nu e inteligență artificială.',
     salut: 'Salut! Sunt robotelul tău de pian. Cântăm împreună?',

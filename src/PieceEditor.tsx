@@ -56,7 +56,7 @@ export function PieceEditor({ spec, edited, onApply, onReset }: Props) {
     <section className="editor" aria-label="Modifică piesa">
       <p className="hint">
         Note: litera, <code>#</code> sau <code>b</code>, octava (<code>C4</code> = do din mijloc) și durata{' '}
-        <code>w</code> <code>h</code> <code>q</code> <code>e</code> (întreagă, doime, pătrime, optime); un punct adaugă
+        <code>w</code> <code>h</code> <code>q</code> <code>e</code> <code>s</code> (întreagă, doime, pătrime, optime, șaisprezecime); un punct adaugă
         jumătate. Pauză: <code>rq</code>. Acord: <code>C3h+G3h</code>. Măsurile se despart cu <code>|</code> și fiecare
         trebuie să aibă exact timpii măsurii. Mâna stângă are același număr de măsuri ca dreapta.
       </p>
