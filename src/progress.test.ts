@@ -39,12 +39,10 @@ describe('starsFor', () => {
 });
 
 describe('unlocking', () => {
-  it('opens the first piece, and the next one only after 2 stars', () => {
+  it('opens every piece of the path from the start, and nothing else', () => {
     expect(isUnlocked({}, path, 'a')).toBe(true);
-    expect(isUnlocked({}, path, 'b')).toBe(false);
-    const one: Progress = { a: { stars: 1, bestWait: 50, bestTempo: 0, plays: 1 } };
-    expect(isUnlocked(one, path, 'b')).toBe(false);
-    expect(isUnlocked({ a: { ...one.a, stars: 2 } }, path, 'b')).toBe(true);
+    expect(isUnlocked({}, path, 'b')).toBe(true);
+    expect(isUnlocked({}, path, 'c')).toBe(true);
     expect(isUnlocked({}, path, 'nope')).toBe(false);
   });
 });
@@ -66,19 +64,15 @@ describe('applyResult', () => {
     expect(worse.progress.a).toMatchObject({ stars: 3, bestTempo: 95, bestWait: 10, plays: 2 });
   });
 
-  it('reports the piece a result opens', () => {
+  it('opens nothing new, since every piece is open already', () => {
     const r = applyResult({}, path, 'a', wait(90));
-    expect(r.unlocked?.id).toBe('b');
+    expect(r.unlocked).toBeNull();
     expect(r.newLevel).toBe(false);
-    // a second good run does not "open" it again
-    expect(applyResult(r.progress, path, 'a', wait(95)).unlocked).toBeNull();
   });
 
-  it('flags a new level and a completed level', () => {
+  it('flags a completed level, once', () => {
     const afterA = applyResult({}, path, 'a', wait(90)).progress;
     const r = applyResult(afterA, path, 'b', wait(90)); // b is the last piece of level 1
-    expect(r.unlocked?.id).toBe('c');
-    expect(r.newLevel).toBe(true);
     expect(r.levelComplete).toBe(true);
     expect(applyResult(r.progress, path, 'b', wait(95)).levelComplete).toBe(false); // only once
   });
@@ -95,7 +89,7 @@ describe('level status and where to continue', () => {
     const p: Progress = { a: { stars: 3, bestWait: 0, bestTempo: 90, plays: 1 }, b: { stars: 2, bestWait: 90, bestTempo: 0, plays: 1 } };
     expect(levelStatus(p, path, levels[0])).toEqual({ unlocked: true, stars: 5, maxStars: 6, complete: true });
     expect(levelStatus(p, path, levels[1])).toEqual({ unlocked: true, stars: 0, maxStars: 6, complete: false });
-    expect(levelStatus({}, path, levels[1]).unlocked).toBe(false);
+    expect(levelStatus({}, path, levels[1]).unlocked).toBe(true);
   });
 
   it('continues at the first open piece without enough stars', () => {

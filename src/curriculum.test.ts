@@ -28,27 +28,26 @@ describe('the learning path', () => {
     }
   });
 
-  it('keeps the first level to the right hand, and later levels use both', () => {
-    const first = parseMusicXml(LEVELS[0].pieces[0].xml);
-    expect(first.notes.every((n) => n.staff === 1)).toBe(true);
-    const second = parseMusicXml(LEVELS[1].pieces[1].xml);
-    expect(new Set(second.notes.map((n) => n.staff))).toEqual(new Set([1, 2]));
+  it('writes every piece for both hands', () => {
+    for (const piece of PATH) {
+      const staves = new Set(parseMusicXml(piece.xml).notes.map((n) => n.staff));
+      expect(staves, piece.id).toEqual(new Set([1, 2]));
+    }
   });
 
-  it('reads a known tune correctly (Mary had a little lamb)', () => {
-    const s = parseMusicXml(pieceById('mary')!.xml);
-    expect(s.measures).toBe(8);
-    expect(s.totalBeats).toBe(32);
-    expect(s.notes.slice(0, 4).map((n) => n.midi)).toEqual([64, 62, 60, 62]); // E D C D
-    expect(s.notes[s.notes.length - 1]).toMatchObject({ midi: 60, duration: 4 }); // final C, whole note
+  it('reads a known tune correctly (We Wish You a Merry Christmas)', () => {
+    const s = parseMusicXml(pieceById('we-wish')!.xml);
+    expect(s.beatsPerBar).toBe(3);
+    const rh = s.notes.filter((n) => n.staff === 1);
+    expect(rh.slice(0, 6).map((n) => n.midi)).toEqual([62, 67, 67, 69, 67, 66]); // D G G A G F#
+    expect(rh[rh.length - 1]).toMatchObject({ midi: 67, duration: 2 }); // ends on a half note G
+    expect(s.notes.some((n) => n.staff === 2 && n.midi === 49)).toBe(true); // the bass C#3
   });
 
-  it('writes dotted rhythms, the 3/4 time signature and the sharp', () => {
-    const ode = parseMusicXml(pieceById('ode-bucuriei')!.xml);
-    const dotted = ode.notes.filter((n) => n.staff === 1 && n.duration === 1.5);
-    expect(dotted).toHaveLength(2); // one in each half
-    expect(parseMusicXml(pieceById('vals-mic')!.xml).beatsPerBar).toBe(3);
-    expect(parseMusicXml(pieceById('scara-sol')!.xml).notes.some((n) => n.midi === 78)).toBe(true); // F#5
+  it('writes the flat of the carol, the key signature and the 3/4 time', () => {
+    const carol = parseMusicXml(pieceById('ingeri-mii')!.xml);
+    expect(carol.notes.some((n) => n.staff === 1 && n.midi === 70)).toBe(true); // B flat 4
+    expect(parseMusicXml(pieceById('my-bonnie')!.xml).beatsPerBar).toBe(3);
   });
 });
 

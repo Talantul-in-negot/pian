@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PATH } from './curriculum';
+import { pieceById } from './curriculum';
 import { loadEdits, saveEdits, withEdit } from './pieceEdits';
 
 const memory = (): Storage => {
@@ -8,7 +8,7 @@ const memory = (): Storage => {
 };
 
 describe('piece edits', () => {
-  const piece = PATH[0];
+  const piece = pieceById('ingeri-mii')!; // 4/4, so the whole notes below fill a measure
 
   it('applies an edit to the notes and the tempo', () => {
     const edited = withEdit(piece, { rh: 'C4w | D4w', lh: undefined, tempo: 50 });

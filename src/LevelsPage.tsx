@@ -107,8 +107,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
   return (
     <>
       <p className="lead">
-        Un parcurs de la piese simple la altele mai grele. Primești până la 3 stele la fiecare piesă; cu <b>2 stele</b> se
-        deschide următoarea. Stelele se dau când cânți cu ambele mâini. Ai <b>{earned}</b> din {total}.
+        Piesele tale. Primești până la 3 stele la fiecare piesă, iar toate piesele sunt deschise. Stelele se dau când cânți cu ambele mâini. Ai <b>{earned}</b> din {total}.
       </p>
 
       {resume && (

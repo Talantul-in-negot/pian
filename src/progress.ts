@@ -5,7 +5,8 @@
  *   1 star   wait mode finished, or tempo mode at 40% or more
  *   2 stars  wait mode at 85% or more, or tempo mode at 60% or more
  *   3 stars  tempo mode at 85% or more, at 75% of the written speed or faster
- * A piece opens when the one before it has 2 stars (the first is always open).
+ * Every piece is open from the start; the stars only show how well it is played. (Locking is kept in the API so it
+ * could return: isUnlocked is the one place that decides.)
  */
 import type { Level, Piece } from './curriculum';
 import type { Hand } from './practice';
@@ -42,11 +43,9 @@ export function starsFor(r: Result): Stars {
 
 export const starsOf = (progress: Progress, pieceId: string): Stars => progress[pieceId]?.stars ?? 0;
 
-/** The piece is open: it is first on the path, or the one before has enough stars. */
-export function isUnlocked(progress: Progress, path: Piece[], pieceId: string): boolean {
-  const i = path.findIndex((p) => p.id === pieceId);
-  if (i < 0) return false;
-  return i === 0 || starsOf(progress, path[i - 1].id) >= STARS_TO_UNLOCK;
+/** The piece is open. Every piece on the path is, whatever the stars (the learner picks any piece to play or edit). */
+export function isUnlocked(_progress: Progress, path: Piece[], pieceId: string): boolean {
+  return path.some((p) => p.id === pieceId);
 }
 
 export interface Applied {

@@ -155,94 +155,12 @@ interface LevelSpec {
   pieces: PieceSpec[];
 }
 
-// Traditional and public-domain tunes (Beethoven's "Ode to Joy" included), simplified, plus original exercises.
+// The pieces the learner added, from printed scores, written out in full (the notation has no repeat signs).
 const SPECS: LevelSpec[] = [
   {
-    title: 'Prima mână',
-    goal: 'Mâna dreaptă, cinci degete (do–sol), note de câte un timp.',
+    title: 'Piesele mele',
+    goal: 'Piese adăugate după partituri tipărite. Poți modifica oricare cu „Modifică piesa”.',
     pieces: [
-      {
-        id: 'urcam-si-coboram',
-        title: 'Urcăm și coborâm',
-        tempo: 70,
-        rh: 'C4q D4q E4q F4q | G4q F4q E4q D4q | C4h E4h | G4h E4h | C4w',
-      },
-      {
-        id: 'mary',
-        title: 'Mary avea un mieluț',
-        tempo: 72,
-        rh: 'E4q D4q C4q D4q | E4q E4q E4h | D4q D4q D4h | E4q G4q G4h | E4q D4q C4q D4q | E4q E4q E4q E4q | D4q D4q E4q D4q | C4w',
-      },
-      {
-        id: 'jingle-bells',
-        title: 'Jingle Bells (varianta ușoară)',
-        tempo: 80,
-        rh: 'E4q E4q E4h | E4q E4q E4h | E4q G4q C4q D4q | E4w | F4q F4q F4q F4q | F4q E4q E4q E4q | E4q D4q D4q E4q | D4h G4h',
-      },
-    ],
-  },
-  {
-    title: 'Ambele mâini',
-    goal: 'Melodia în mâna dreaptă, note lungi în mâna stângă.',
-    pieces: [
-      {
-        id: 'au-clair',
-        title: 'Au clair de la lune',
-        tempo: 70,
-        rh: 'C4q C4q C4q D4q | E4h D4h | C4q E4q D4q D4q | C4w',
-        lh: 'C3w | C3h G2h | C3h G2h | C3w',
-      },
-      {
-        id: 'twinkle',
-        title: 'Twinkle, Twinkle, Little Star',
-        tempo: 76,
-        rh:
-          'C4q C4q G4q G4q | A4q A4q G4h | F4q F4q E4q E4q | D4q D4q C4h | G4q G4q F4q F4q | E4q E4q D4h | ' +
-          'G4q G4q F4q F4q | E4q E4q D4h | C4q C4q G4q G4q | A4q A4q G4h | F4q F4q E4q E4q | D4q D4q C4h',
-        lh: 'C3w | F3w | C3w | G2h C3h | C3w | G2w | C3w | G2w | C3w | F3w | C3w | G2h C3h',
-      },
-    ],
-  },
-  {
-    title: 'Ritmuri noi',
-    goal: 'Note scurte, pauze și ritmul cu punct.',
-    pieces: [
-      {
-        id: 'note-scurte',
-        title: 'Note scurte și pauze',
-        tempo: 72,
-        rh: 'C4e D4e E4q G4q rq | G4e A4e G4q E4q rq | F4e G4e A4q G4q F4q | E4h rh',
-        lh: 'C3w | C3w | F3w | C3w',
-      },
-      {
-        id: 'ode-bucuriei',
-        title: 'Oda bucuriei (Beethoven)',
-        tempo: 76,
-        rh: 'E4q E4q F4q G4q | G4q F4q E4q D4q | C4q C4q D4q E4q | E4q. D4e D4h | E4q E4q F4q G4q | G4q F4q E4q D4q | C4q C4q D4q E4q | D4q. C4e C4h',
-        lh: 'C3w | C3w | C3w | G2w | C3w | C3w | C3w | G2h C3h',
-      },
-    ],
-  },
-  {
-    title: 'Trei timpi',
-    goal: 'Măsura de 3/4, ca în vals.',
-    pieces: [
-      {
-        id: 'pasi-in-trei',
-        title: 'Pași în trei',
-        tempo: 80,
-        time: [3, 4],
-        rh: 'C4q D4q E4q | F4q G4q A4q | G4h. | F4q E4q D4q | E4q D4q C4q | C4h.',
-        lh: 'C3h. | F3h. | C3h. | G2h. | C3h. | C3h.',
-      },
-      {
-        id: 'vals-mic',
-        title: 'Vals mic',
-        tempo: 84,
-        time: [3, 4],
-        rh: 'E4q G4q G4q | A4q A4q A4q | G4h. | F4q F4q E4q | D4q D4q D4q | C4h.',
-        lh: 'C3h. | F3h. | C3h. | F3h. | G2h. | C3h.',
-      },
       {
         // From a printed score (Scottish song, arr. E.P.). No key signature: the B flats are written out, as printed.
         // The repeats and the 1st/2nd endings are played out in full, since the notation has no repeat signs.
@@ -265,28 +183,6 @@ const SPECS: LevelSpec[] = [
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq A3q Bb3q | C4h. | ' +
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq C4q A3q | F3h.',
       },
-    ],
-  },
-  {
-    title: 'Alte game',
-    goal: 'Sol major: un diez (fa♯) pe portativ.',
-    pieces: [
-      {
-        id: 'scara-sol',
-        title: 'Scara lui sol',
-        tempo: 72,
-        fifths: 1,
-        rh: 'G4q A4q B4q C5q | D5q E5q F#5q G5q | G5q F#5q E5q D5q | C5q B4q A4q G4q',
-        lh: 'G2w | D3w | D3w | G2w',
-      },
-      {
-        id: 'ode-sol',
-        title: 'Oda bucuriei în sol major',
-        tempo: 76,
-        fifths: 1,
-        rh: 'B4q B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | B4q. A4e A4h | B4q B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | A4q. G4e G4h',
-        lh: 'G2w | G2w | G2w | D3w | G2w | G2w | G2w | D3h G2h',
-      },
       {
         // Carol no. 272 of a hymnal (French melody), F major. The right hand is the soprano line, read from the print and
         // checked against a clean engraving (melodia.ro, in G major, one tone higher). The left hand is the bass voice for
@@ -308,6 +204,28 @@ const SPECS: LevelSpec[] = [
           'F3q F3q F3q F3q | E3q. E3e F3q F3q | F3q F3q F3q F3q | C3q D3e E3e F3h | ' +
           'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | ' +
           'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w',
+      },
+      {
+        // "We Wish You a Merry Christmas" from a printed score (G major, 3/4, with an anacrusis). The print has no repeat
+        // signs, it writes the three phrases out; the bar 8 / bar 16 split by a double bar (a half note, then the one-beat
+        // pickup of the next phrase) is written as one full measure. The left hand is read from the print; the bass bars
+        // 13-15 (G F# E, F# half, G with four eighths) are the least sure.
+        id: 'we-wish',
+        title: 'We Wish You a Merry Christmas',
+        tempo: 96,
+        fifths: 1,
+        time: [3, 4],
+        rh:
+          // pickup, then the first phrase "We wish you a Merry Christmas"
+          'D4q | G4q G4e A4e G4e F#4e | E4q E4q E4q | A4q A4e B4e A4e G4e | F#4q D4q D4q | B4q B4e C5e B4e A4e | G4q E4q D4e D4e | E4q A4q F#4q | G4h D4q | ' +
+          // "Good tidings we bring to you and your kin..."
+          'G4q G4q G4q | F#4h F#4q | G4q F#4q E4q | D4h A4q | B4q A4q G4q | D5q D4q D4e D4e | E4q A4q F#4q | G4h D4q | ' +
+          // the first phrase again, to the end
+          'G4q G4e A4e G4e F#4e | E4q E4q E4q | A4q A4e B4e A4e G4e | F#4q D4q D4q | B4q B4e C5e B4e A4e | G4q E4q D4e D4e | E4q A4q F#4q | G4h rq',
+        lh:
+          'rq | B2h. | C3h. | C#3h. | D3h rq | D#3h. | E3h rq | C3h D3e C3e | B2e A2e G2q rq | ' +
+          'B2h. | D3h. | E3q D3q C#3q | D3h rq | G3q F#3q E3q | F#3h rq | G3q F#3e E3e D3e C3e | B2h rq | ' +
+          'B2h. | C3h. | C#3h. | D3h rq | D#3h. | E3h rq | C3h D3e C3e | B2e A2e G2q rq',
       },
     ],
   },
