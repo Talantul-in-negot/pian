@@ -53,7 +53,7 @@ describe('applyResult', () => {
     const r = applyResult(start, path, 'a', wait(70));
     expect(start).toEqual({});
     expect(r).toMatchObject({ gained: 1, stars: 1, unlocked: null, newLevel: false, levelComplete: false });
-    expect(r.progress.a).toEqual({ stars: 1, bestWait: 70, bestTempo: 0, plays: 1 });
+    expect(r.progress.a).toMatchObject({ stars: 1, bestWait: 70, bestTempo: 0, plays: 1 });
   });
 
   it('never lowers stars or bests when a later run is worse', () => {
@@ -80,13 +80,13 @@ describe('applyResult', () => {
   it('gives nothing for one hand only, but still counts the play', () => {
     const r = applyResult({}, path, 'a', wait(100, 'right'));
     expect(r).toMatchObject({ gained: 0, stars: 0, unlocked: null });
-    expect(r.progress.a).toEqual({ stars: 0, bestWait: 0, bestTempo: 0, plays: 1 });
+    expect(r.progress.a).toMatchObject({ stars: 0, bestWait: 0, bestTempo: 0, plays: 1 });
   });
 });
 
 describe('level status and where to continue', () => {
   it('summarises a level', () => {
-    const p: Progress = { a: { stars: 3, bestWait: 0, bestTempo: 90, plays: 1 }, b: { stars: 2, bestWait: 90, bestTempo: 0, plays: 1 } };
+    const p: Progress = { a: { stars: 3, bestWait: 0, bestTempo: 90, plays: 1, history: [] }, b: { stars: 2, bestWait: 90, bestTempo: 0, plays: 1, history: [] } };
     expect(levelStatus(p, path, levels[0])).toEqual({ unlocked: true, stars: 5, maxStars: 6, complete: true });
     expect(levelStatus(p, path, levels[1])).toEqual({ unlocked: true, stars: 0, maxStars: 6, complete: false });
     expect(levelStatus({}, path, levels[1]).unlocked).toBe(true);
@@ -119,11 +119,27 @@ describe('saving', () => {
     s.setItem('pian.progress.v1', 'not json');
     expect(loadProgress(s)).toEqual({});
     s.setItem('pian.progress.v1', JSON.stringify({ a: { stars: 9 }, b: 'x', c: { stars: 2 } }));
-    expect(loadProgress(s)).toEqual({ c: { stars: 2, bestWait: 0, bestTempo: 0, plays: 0 } });
+    expect(loadProgress(s)).toEqual({ c: { stars: 2, bestWait: 0, bestTempo: 0, plays: 0, history: [] } });
   });
 
   it('reports a full storage', () => {
     const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } } as unknown as Storage;
     expect(saveProgress({}, full)).toBe(false);
+  });
+});
+
+describe('history of a piece', () => {
+  it('keeps the latest runs and reports best, average and trend', async () => {
+    const { applyResult: apply, historyStats: stats, MAX_HISTORY } = await import('./progress');
+    let p = {};
+    const percents = [40, 50, 60, 70, 80, 85, 90, 95, 90, 95];
+    percents.forEach((percent, i) => {
+      p = apply(p, [], 'x', { mode: 'wait', percent, speed: 1, hand: 'both' }, 1000 + i).progress;
+    });
+    const s = stats((p as Record<string, import('./progress').PieceProgress>).x)!;
+    expect(s).toMatchObject({ runs: 10, best: 95, recentAverage: 91, earlierAverage: 60 });
+    for (let i = 0; i < 30; i++) p = apply(p, [], 'x', { mode: 'tempo', percent: 70, speed: 1, hand: 'right' }, 2000 + i).progress;
+    expect((p as Record<string, import('./progress').PieceProgress>).x.history).toHaveLength(MAX_HISTORY);
+    expect(stats(undefined)).toBeNull();
   });
 });

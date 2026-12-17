@@ -19,6 +19,42 @@ export interface PieceProgress {
   bestWait: number;
   bestTempo: number;
   plays: number;
+  /** The latest runs, oldest first (any mode and hand), for the history of the piece. */
+  history: Run[];
+}
+
+/** One finished run: percent, mode, hand and when (ms since 1970). */
+export interface Run {
+  p: number;
+  m: 'wait' | 'tempo';
+  h: Hand;
+  t: number;
+}
+
+export const MAX_HISTORY = 20;
+
+export interface HistoryStats {
+  runs: number;
+  best: number;
+  /** Average of the latest 5 runs. */
+  recentAverage: number;
+  /** Average of the 5 runs before those, or null when there are fewer than 6. */
+  earlierAverage: number | null;
+}
+
+const mean = (xs: Run[]) => Math.round(xs.reduce((s, r) => s + r.p, 0) / xs.length);
+
+export function historyStats(pp: PieceProgress | undefined): HistoryStats | null {
+  const h = pp?.history ?? [];
+  if (!pp || h.length === 0) return null;
+  const recent = h.slice(-5);
+  const earlier = h.slice(-10, -5);
+  return {
+    runs: Math.max(pp.plays, h.length),
+    best: Math.max(...h.map((r) => r.p)),
+    recentAverage: mean(recent),
+    earlierAverage: earlier.length ? mean(earlier) : null,
+  };
 }
 
 export type Progress = Record<string, PieceProgress>;
@@ -62,8 +98,8 @@ export interface Applied {
 }
 
 /** Record a finished run. Does not change `progress`; returns the new one. */
-export function applyResult(progress: Progress, path: Piece[], pieceId: string, r: Result): Applied {
-  const before = progress[pieceId] ?? { stars: 0, bestWait: 0, bestTempo: 0, plays: 0 };
+export function applyResult(progress: Progress, path: Piece[], pieceId: string, r: Result, now = Date.now()): Applied {
+  const before = progress[pieceId] ?? { stars: 0, bestWait: 0, bestTempo: 0, plays: 0, history: [] };
   const counts = r.hand === 'both';
   const earned = starsFor(r);
   const stars = Math.max(before.stars, earned) as Stars;
@@ -72,6 +108,7 @@ export function applyResult(progress: Progress, path: Piece[], pieceId: string, 
     bestWait: counts && r.mode === 'wait' ? Math.max(before.bestWait, r.percent) : before.bestWait,
     bestTempo: counts && r.mode === 'tempo' ? Math.max(before.bestTempo, r.percent) : before.bestTempo,
     plays: before.plays + 1,
+    history: [...(before.history ?? []), { p: r.percent, m: r.mode, h: r.hand, t: now }].slice(-MAX_HISTORY),
   };
   const updated = { ...progress, [pieceId]: next };
 
@@ -130,6 +167,12 @@ export function loadProgress(storage: Storage = localStorage): Progress {
           bestWait: Number(v.bestWait) || 0,
           bestTempo: Number(v.bestTempo) || 0,
           plays: Number(v.plays) || 0,
+          history: Array.isArray(v.history)
+            ? v.history
+                .filter((r) => r && typeof r.p === 'number' && (r.m === 'wait' || r.m === 'tempo') && typeof r.t === 'number')
+                .map((r) => ({ p: Math.round(r.p), m: r.m, h: r.h === 'right' || r.h === 'left' ? r.h : 'both', t: r.t }) as Run)
+                .slice(-MAX_HISTORY)
+            : [],
         };
       }
     }

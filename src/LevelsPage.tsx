@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { LEVELS, PATH, pieceById, type Piece } from './curriculum';
 import { PieceEditor } from './PieceEditor';
 import { loadEdits, saveEdits, withEdit, type Edit, type Edits } from './pieceEdits';
+import { PieceHistory } from './PieceHistory';
 import { PracticeArea } from './PracticeArea';
 import {
   applyResult, isUnlocked, levelStatus, loadProgress, nextPiece, saveProgress, starsOf, STARS_TO_UNLOCK, type Progress, type Result,
@@ -164,6 +165,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         </p>
         <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} onApply={changeEdit} onReset={() => changeEdit(null)} midi={midi} />
         <PracticeArea scoreKey={`${piece.id}:${editRev}`} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
+        <PieceHistory progress={progress[piece.id]} />
         {outcome && (
           <p className="msg ok" role="status">
             {outcome.text}{' '}

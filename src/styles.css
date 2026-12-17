@@ -97,3 +97,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .editor input[type='number'] { width: 5em; }
 .editor .note-input { display: grid; gap: 8px; padding: 10px; border: 1px dashed #b8d3ae; border-radius: 10px; background: #f6fbf3; }
 .editor .note-input .hint { margin: 0; }
+.piece-history { margin: 10px 0; padding: 10px 12px; border: 1px solid #cfe3c8; border-radius: 12px; background: #fff; }
+.piece-history p { margin: 0 0 6px; }
+.history-list { margin: 0; padding-left: 1.4em; font-size: 0.9em; color: #4a5b4a; }
