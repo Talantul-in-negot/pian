@@ -29,7 +29,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       try {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
-        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false });
+        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true });
         await osmd.load(shownXml);
         if (cancelled) return;
         osmd.render();
