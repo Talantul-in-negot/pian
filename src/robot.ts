@@ -1,4 +1,6 @@
+import { PATH } from './curriculum';
 import { goTab, type Tab } from './nav';
+import { loadProgress, starsOf } from './progress';
 
 /**
  * The shared robot (shared/robotel.v2.js, the same one as in the other Talantul în negoț apps).
@@ -23,11 +25,33 @@ interface Faq {
   /** Matched against the question written without diacritics, in lower case. */
   pattern: RegExp;
   question: string;
-  answer: string;
+  /** Text, or a function when the answer depends on the learner (read when the question is asked). */
+  answer: string | (() => string);
   go?: { tab: Tab; label: string };
 }
 
+/** The learner's own numbers, from the saved progress: stars, pieces tried, best results. */
+export function statistics(): string {
+  const progress = loadProgress();
+  const total = PATH.length * 3;
+  const earned = PATH.reduce((sum, p) => sum + starsOf(progress, p.id), 0);
+  const tried = PATH.filter((p) => (progress[p.id]?.plays ?? 0) > 0);
+  if (tried.length === 0) return `Încă n-ai cântat nicio piesă. Ai 0 din ${total} stele. Alege o piesă și apasă „Începe”.`;
+  const plays = tried.reduce((sum, p) => sum + progress[p.id].plays, 0);
+  const lines = tried.map((p) => {
+    const r = progress[p.id];
+    return `${p.title}: ${starsOf(progress, p.id)} din 3 stele, cel mai bun rezultat ${Math.max(r.bestWait, r.bestTempo)}%, cântată de ${r.plays} ori`;
+  });
+  return `Ai ${earned} din ${total} stele, ai încercat ${tried.length} din ${PATH.length} piese și ai cântat de ${plays} ori în total. ${lines.join('. ')}.`;
+}
+
 export const FAQS: Faq[] = [
+  {
+    pattern: /statistic|progres|rezultat|cum ma descurc|cate stele|cat am|cate piese|ce am cantat|istoric/,
+    question: 'Cum mă descurc? (statistici)',
+    answer: statistics,
+    go: { tab: 'levels', label: 'Vezi piesele' },
+  },
   {
     pattern: /orga|conect|usb|midi|cablu|nu vede|nu merge/,
     question: 'Cum conectez orga?',
@@ -44,9 +68,9 @@ export const FAQS: Faq[] = [
   },
   {
     pattern: /nivel|deblochez|blocat|urmatoarea|urmator|lacat|trec mai departe/,
-    question: 'Cum trec la nivelul următor?',
+    question: 'Pot cânta orice piesă?',
     answer:
-      'O piesă se deschide când ai cel puțin 2 stele la cea dinainte. Când toate piesele unui nivel au 2 stele, următorul nivel e deschis. Poți reîncerca oricând o piesă ca să ai mai multe stele.',
+      'Toate piesele sunt deschise de la început, alegi oricare. Stelele arată cât de bine o cânți; poți reîncerca oricând o piesă ca să ai mai multe.',
     go: { tab: 'levels', label: 'Vezi nivelurile' },
   },
   {
@@ -88,7 +112,7 @@ export function startRobot(): void {
       'div',
       { class: 'helper-card' },
       h('p', {}, h('b', {}, f.question)),
-      h('p', {}, f.answer),
+      h('p', {}, typeof f.answer === 'function' ? f.answer() : f.answer),
       f.go
         ? h(
             'button',
@@ -115,7 +139,7 @@ export function startRobot(): void {
 
   R.init({
     titlu: 'Întreabă-mă',
-    subtitlu: 'Te ajut cu pianul: orga, stelele, nivelurile și partiturile.',
+    subtitlu: 'Te ajut cu pianul: orga, stelele, statisticile și partiturile.',
     placeholder: 'Scrie întrebarea ta (ex: cum conectez orga?)',
     nota: 'Răspunsurile sunt pregătite în aplicație. Nu e inteligență artificială.',
     salut: 'Salut! Sunt robotelul tău de pian. Cântăm împreună?',
