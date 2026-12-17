@@ -32,6 +32,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
   const [tempo, setTempo] = useState(String(spec.tempo));
   const [error, setError] = useState<string | null>(null);
   // writing by playing: which hand, the length of the next note, and the keys struck for it
+  const [listening, setListening] = useState(false); // off by default, so practising with the editor open writes nothing
   const [hand, setHand] = useState<'rh' | 'lh'>('rh');
   const [length, setLength] = useState<Length>('q');
   const [dotted, setDotted] = useState(false);
@@ -58,7 +59,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
 
   const { subscribe } = midi; // stable: the effect must not restart on every key struck
   useEffect(() => {
-    if (!open) return;
+    if (!open || !listening) return;
     const p = pending.current;
     const stop = subscribe((ev) => {
       if (ev.type !== 'noteOn') return;
@@ -75,7 +76,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
       clearTimeout(p.timer);
       p.notes = [];
     };
-  }, [open, subscribe]);
+  }, [open, listening, subscribe]);
 
   useEffect(() => {
     setRh(spec.rh);
@@ -142,6 +143,11 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
           deodată) se scrie singură, iar măsura se închide când e plină. Apoi apasă „Aplică”.
           {midi.status !== 'ready' && ' Orga nu e conectată: conecteaz-o mai jos, la „Conectează orga”.'}
         </p>
+        <div className="practice-row">
+          <button className={listening ? 'primary' : 'secondary'} aria-pressed={listening} onClick={() => setListening((v) => !v)}>
+            {listening ? 'Ascult orga: notele se scriu (apasă ca să oprești)' : 'Începe să scrii cu orga'}
+          </button>
+        </div>
         <div className="practice-row">
           <button aria-pressed={hand === 'rh'} onClick={() => setHand('rh')}>
             Mâna dreaptă

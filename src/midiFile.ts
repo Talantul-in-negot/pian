@@ -1,6 +1,8 @@
 import type { ScoreNote } from './score';
 
 export interface MidiScore { title: string; notes: ScoreNote[]; tempo: number; totalBeats: number; measures: number; }
+/** A bigger file would make the page freeze while it is turned into a score. */
+export const MAX_NOTES = 20000;
 const text = (b: Uint8Array, s: number, n: number) => String.fromCharCode(...b.subarray(s, s + n));
 
 /** Reads Standard MIDI Files (format 0/1) into note events measured in quarter beats. */
@@ -34,7 +36,7 @@ export function parseMidiFile(bytes: Uint8Array, fallbackTitle = 'MIDI importat'
       }
       if (status === 0xf0 || status === 0xf7) { running = 0; p += vlq(end); continue; }
       const a = bytes[p++]; const b = kind === 0xc0 || kind === 0xd0 ? 0 : bytes[p++];
-      if (kind === 0x90 || kind === 0x80) events.push({tick,track:tr,ch,key:a,on:kind===0x90&&b>0,vel:b});
+      if ((kind === 0x90 || kind === 0x80) && ch !== 9) events.push({tick,track:tr,ch,key:a,on:kind===0x90&&b>0,vel:b});
       maxTick = Math.max(maxTick,tick);
     }
     p = end;
@@ -48,7 +50,8 @@ export function parseMidiFile(bytes: Uint8Array, fallbackTitle = 'MIDI importat'
   for (const [k,s] of active) { const key=Number(k.split(':')[2]), beat=s.tick/division; notes.push({midi:key,start:beat,duration:Math.max(0.0625,(maxTick-s.tick)/division),part:0,staff:1,measure:Math.floor(beat/4)+1}); }
   notes.sort((a,b)=>a.start-b.start||a.midi-b.midi);
   if (!notes.length) throw new Error('Fișierul MIDI nu conține note.');
-  const totalBeats=Math.max(...notes.map(n=>n.start+n.duration));
+  if (notes.length > MAX_NOTES) throw new Error(`Fișierul MIDI are prea multe note (${notes.length}; cel mult ${MAX_NOTES}).`);
+  const totalBeats=notes.reduce((m,n)=>Math.max(m,n.start+n.duration),0);
   return {title,notes,tempo:60000000/usPerQuarter,totalBeats,measures:Math.max(1,Math.ceil(totalBeats/4))};
 }
 
@@ -63,7 +66,7 @@ export function midiScoreToMusicXml(score: MidiScore): string {
     for(let i=0;i<points.length;i++){const beat=points[i], ns=grouped.get(beat)!, next=points[i+1]??start+4, dur=Math.max(.25,Math.min(4,Math.round((next-beat)*4)/4));
       ns.forEach((n,j)=>{const oct=Math.floor(n.midi/12)-1, pc=((n.midi%12)+12)%12, step=STEPS[pc], alter=pc===1||pc===3||pc===6||pc===8||pc===10?1:0; body+=`<note>${j?'<chord/>':''}<pitch><step>${step}</step>${alter?'<alter>1</alter>':''}<octave>${oct}</octave></pitch><duration>${Math.round(dur*4)}</duration><voice>1</voice><type>${dur>=4?'whole':dur>=2?'half':dur>=1?'quarter':'eighth'}</type><staff>1</staff></note>`;});
     }
-    measures.push(`<measure number="${m+1}">${m===0?'<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>1</staves><clef><sign>G</sign><line>2</line></clef></attributes>':''}${body}</measure>`);
+    measures.push(`<measure number="${m+1}">${m===0?`<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Math.round(score.tempo)}</per-minute></metronome></direction-type><sound tempo="${Math.round(score.tempo)}"/></direction>`:''}${m===0?'<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>1</staves><clef><sign>G</sign><line>2</line></clef></attributes>':''}${body}</measure>`);
   }
   return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>${score.title.replace(/[<&>]/g,'')}</work-title></work><part-list><score-part id="P1"><part-name>MIDI</part-name></score-part></part-list><part id="P1">${measures.join('')}</part></score-partwise>`;
 }

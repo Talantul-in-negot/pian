@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { midiScoreToMusicXml, parseMidiFile } from './midiFile';
+import { MAX_NOTES, midiScoreToMusicXml, parseMidiFile } from './midiFile';
 import { parseMusicXml } from './score';
 
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -34,6 +34,27 @@ describe('importing a MIDI file', () => {
     expect(score.notes.map((n) => [n.midi, n.start, n.duration])).toEqual([
       [60, 0, 1], [64, 1, 1], [60, 2, 2], [67, 2, 2],
     ]);
+  });
+
+  it('keeps the tempo and leaves out the percussion channel', () => {
+    const drums = [0, 0x99, 36, 100, 96, 0x89, 36, 0]; // channel 10 (index 9): a drum hit
+    const base = Array.from(tinyMidi());
+    const trackStart = base.indexOf(0x4d, 14) + 8; // "MTrk" + length
+    const withDrums = [...base.slice(0, trackStart), ...drums, ...base.slice(trackStart)];
+    const len = withDrums.length - (trackStart - 4) - 4 - 0;
+    withDrums.splice(trackStart - 4, 4, ...u32(len));
+    const s = parseMidiFile(new Uint8Array(withDrums), 'Mic');
+    expect(s.notes.map((n) => n.midi)).toEqual([60, 64, 60, 67]);
+    const score = parseMusicXml(midiScoreToMusicXml(s));
+    expect(score.tempo).toBe(120);
+  });
+
+  it('refuses a file with too many notes', () => {
+    const events: number[] = [];
+    for (let i = 0; i < MAX_NOTES + 1; i++) events.push(0, 0x90, 60, 80, 1, 0x80, 60, 0);
+    const track = [...events, 0, 0xff, 0x2f, 0];
+    const bytes = new Uint8Array([...ascii('MThd'), ...u32(6), 0, 0, 0, 1, 0, 96, ...ascii('MTrk'), ...u32(track.length), ...track]);
+    expect(() => parseMidiFile(bytes)).toThrow(/prea multe note/);
   });
 
   it('rejects files that are not MIDI, truncated, or empty', () => {
