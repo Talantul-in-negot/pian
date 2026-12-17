@@ -287,6 +287,28 @@ const SPECS: LevelSpec[] = [
         rh: 'B4q B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | B4q. A4e A4h | B4q B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | A4q. G4e G4h',
         lh: 'G2w | G2w | G2w | D3w | G2w | G2w | G2w | D3h G2h',
       },
+      {
+        // Carol no. 272 of a hymnal (French melody), F major. The right hand is the soprano line, read from the print and
+        // checked against a clean engraving (melodia.ro, in G major, one tone higher). The left hand is the bass voice for
+        // the verse (bars 1-8) and the first three bars of each refrain (9-11, 15-17); the other bars are a simplified bass
+        // (F and C roots), because the print is crowded with pencil marks there. The repeats are written out in full.
+        id: 'ingeri-mii',
+        title: 'Îngeri mii în ceruri cântă',
+        tempo: 96,
+        fifths: -1,
+        rh:
+          // verse, twice (the second time with the next lines of the text)
+          'A4q A4q A4q A4e C5e | C5q. Bb4e A4q F4q | A4q A4e G4e A4q A4e C5e | C5q. Bb4e A4h | ' +
+          'A4q A4q A4q A4e C5e | C5q. Bb4e A4q F4q | A4q A4e G4e A4q A4e C5e | C5q. Bb4e A4h | ' +
+          // refrain "Glo-o-o-rie", then the refrain again with the ending
+          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | ' +
+          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | F4w',
+        lh:
+          'F3q F3q F3q F3q | E3q. E3e F3q F3q | F3q F3q F3q F3q | C3q D3e E3e F3h | ' +
+          'F3q F3q F3q F3q | E3q. E3e F3q F3q | F3q F3q F3q F3q | C3q D3e E3e F3h | ' +
+          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | ' +
+          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w',
+      },
     ],
   },
 ];
