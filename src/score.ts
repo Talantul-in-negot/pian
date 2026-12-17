@@ -25,6 +25,8 @@ export interface Score {
   tempo: number;
   totalBeats: number;
   measures: number;
+  /** Quarter-note beats in one measure, from the first time signature (4 if unknown). */
+  beatsPerBar: number;
 }
 
 export class ScoreError extends Error {}
@@ -78,6 +80,7 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
   let tempo: number | null = null;
   let totalBeats = 0;
   let measureCount = 0;
+  let beatsPerBar: number | null = null;
 
   kids(root, 'part').forEach((part, partIndex) => {
     let divisions = 1;
@@ -98,6 +101,12 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
           case 'attributes': {
             const d = num(el, 'divisions');
             if (d > 0) divisions = d;
+            const time = kid(el, 'time');
+            if (time && beatsPerBar === null) {
+              const beats = num(time, 'beats');
+              const unit = num(time, 'beat-type');
+              if (beats > 0 && unit > 0) beatsPerBar = (beats * 4) / unit; // 6/8 is 3 quarter beats
+            }
             break;
           }
           case 'direction':
@@ -163,5 +172,5 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
     doc.getElementsByTagName('work-title')[0]?.textContent?.trim() ||
     doc.getElementsByTagName('movement-title')[0]?.textContent?.trim() ||
     fallbackTitle;
-  return { title, notes, tempo: tempo ?? 100, totalBeats, measures: measureCount };
+  return { title, notes, tempo: tempo ?? 100, totalBeats, measures: measureCount, beatsPerBar: beatsPerBar ?? 4 };
 }

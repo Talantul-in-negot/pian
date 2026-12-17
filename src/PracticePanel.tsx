@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KEY_RANGE, noteName } from './midi';
+import { noteName } from './midi';
+import { isConnected, PracticeNotices } from './PracticeNotices';
 import { buildSteps, newRun, pressNote, summarize, type Hand, type Outcome, type Run, type Step } from './practice';
 import type { Score } from './score';
 import type { MidiApi } from './useMidi';
@@ -88,9 +89,8 @@ export function PracticePanel({ score, midi, onBeat }: Props) {
   }
 
   const summary = summarize(run, steps);
-  const outOfRange = steps.filter((s) => s.notes.some((n) => n < KEY_RANGE.low || n > KEY_RANGE.high)).length;
   const current = active && !summary.finished ? steps[run.index] : null;
-  const connected = midi.status === 'ready' && midi.inputs.length > 0;
+  const connected = isConnected(midi);
 
   return (
     <section className="practice" aria-label="Exersare">
@@ -108,25 +108,7 @@ export function PracticePanel({ score, midi, onBeat }: Props) {
         </label>
       </div>
 
-      {!connected && (
-        <p className={`msg ${midi.status === 'ready' ? 'warn' : ''}`}>
-          {midi.status === 'unsupported' && 'Browserul acesta nu poate citi MIDI. Folosește Chrome sau Edge.'}
-          {midi.status === 'denied' && 'Accesul la MIDI a fost refuzat. Permite-l din lacătul de lângă adresă.'}
-          {midi.status === 'ready' && 'Orga nu este găsită. Verifică cablul și că e pornită.'}
-          {(midi.status === 'idle' || midi.status === 'requesting') && 'Ca să exersezi, conectează mai întâi orga. '}
-          {(midi.status === 'idle' || midi.status === 'denied') && (
-            <button className="secondary" onClick={midi.connect}>
-              Conectează orga
-            </button>
-          )}
-        </p>
-      )}
-      {outOfRange > 0 && (
-        <p className="msg warn">
-          {outOfRange} pași au note în afara clapelor orgii (E1–G7), deci nu pot fi cântate pe ea.
-        </p>
-      )}
-      {steps.length === 0 && <p className="msg warn">Nu există note pentru mâna aleasă.</p>}
+      <PracticeNotices midi={midi} steps={steps} />
 
       <div className="practice-row">
         {!active && !summary.finished && (

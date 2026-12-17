@@ -79,6 +79,16 @@ describe('parseMusicXml', () => {
     ]);
   });
 
+  it('reads the time signature as quarter-note beats per measure', () => {
+    const withTime = (beats: string, unit: string) =>
+      `<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>${beats}</beats><beat-type>${unit}</beat-type></time></attributes>${n('C', 4, 1)}</measure></part></score-partwise>`;
+    expect(parseMusicXml(withTime('3', '4')).beatsPerBar).toBe(3);
+    expect(parseMusicXml(withTime('6', '8')).beatsPerBar).toBe(3);
+    expect(parseMusicXml(withTime('2+3', '4')).beatsPerBar).toBe(4); // unreadable: default
+    expect(parseMusicXml(SAMPLE_XML).beatsPerBar).toBe(4);
+    expect(parseMusicXml(wrap(n('C', 4, 1))).beatsPerBar).toBe(4);
+  });
+
   it('uses the default tempo and the fallback title when there are none', () => {
     const s = parseMusicXml(wrap(n('C', 4, 1)), 'Piesa mea');
     expect(s.tempo).toBe(100);

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { SAMPLE_XML } from './sample';
 import { PracticePanel } from './PracticePanel';
+import { RhythmPanel } from './RhythmPanel';
 import { extractXml, parseMusicXml, ScoreError } from './score';
 import { loadScores, saveScores, type ScoreRecord } from './scoreStore';
 import { ScoreView } from './ScoreView';
@@ -17,6 +18,7 @@ export function ScoresPage({ midi }: { midi: MidiApi }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [practiceFor, setPracticeFor] = useState<string | null>(null);
   const [beat, setBeat] = useState<number | null>(null);
+  const [mode, setMode] = useState<'wait' | 'tempo'>('wait');
 
   const selected = scores.find((s) => s.id === selectedId) ?? null;
   const summary = useMemo(() => {
@@ -140,7 +142,21 @@ export function ScoresPage({ midi }: { midi: MidiApi }) {
             </div>
           )}
           {summary && practiceFor === selected.id && (
-            <PracticePanel key={selected.id} score={summary} midi={midi} onBeat={setBeat} />
+            <>
+              <div className="tabs" role="group" aria-label="Mod de exersare">
+                <button aria-pressed={mode === 'wait'} onClick={() => setMode('wait')}>
+                  Aștept notele (fără grabă)
+                </button>
+                <button aria-pressed={mode === 'tempo'} onClick={() => setMode('tempo')}>
+                  Cu tempo și ritm
+                </button>
+              </div>
+              {mode === 'wait' ? (
+                <PracticePanel key={`wait-${selected.id}`} score={summary} midi={midi} onBeat={setBeat} />
+              ) : (
+                <RhythmPanel key={`tempo-${selected.id}`} score={summary} midi={midi} onBeat={setBeat} />
+              )}
+            </>
           )}
           <ScoreView xml={selected.xml} highlightBeat={practiceFor === selected.id ? beat : null} />
         </section>

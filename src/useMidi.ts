@@ -3,7 +3,8 @@ import { noteName, parseMidiMessage, type MidiEvent } from './midi';
 
 export type MidiStatus = 'idle' | 'unsupported' | 'requesting' | 'ready' | 'denied';
 
-export type MidiListener = (ev: MidiEvent) => void;
+/** `time` is when the key was struck, in performance.now() milliseconds. */
+export type MidiListener = (ev: MidiEvent, time: number) => void;
 
 export interface LogEntry {
   id: number;
@@ -40,7 +41,11 @@ export function useMidi() {
     if (!e.data) return;
     const ev: MidiEvent | null = parseMidiMessage(e.data);
     if (!ev) return;
-    listeners.current.forEach((fn) => fn(ev));
+    // the event's own stamp is when the key went down, before any delay in our code;
+    // fall back to now if the browser gives none or one on another clock
+    const now = performance.now();
+    const stamp = e.timeStamp > 0 && Math.abs(e.timeStamp - now) < 5000 ? e.timeStamp : now;
+    listeners.current.forEach((fn) => fn(ev, stamp));
     setHeld((prev) => {
       const next = new Map(prev);
       if (ev.type === 'noteOn') next.set(ev.note, ev.velocity);
