@@ -19,12 +19,14 @@ Conectează orga cu un cablu USB-A la USB-B în portul **USB TO HOST**, deschide
 
 - `src/midi.ts` – funcții pure: parsare mesaje MIDI (note on/off, canal 1-16), nume de note, ambitus 76 de clape (E1–G7). Testate.
 - `src/useMidi.ts` – conectare la toate intrările MIDI (ascultă toate canalele, pentru modurile Split/Dual), note ținute, jurnal.
+- `src/score.ts` – MusicXML (.musicxml, .xml, .mxl) în listă de note: acorduri, pauze, legato de prelungire, ambele mâini. Repetițiile nu sunt expandate. Testat.
+- `src/scoreStore.ts`, `src/ScoresPage.tsx`, `src/ScoreView.tsx` – biblioteca de partituri (salvată în browser) și desenarea ei cu OpenSheetMusicDisplay.
 - `src/Keyboard.tsx` – claviatura vizuală, cu clapele apăsate evidențiate după forța atingerii.
 
 ## Plan
 
 1. Test conexiune MIDI (gata)
-2. Încărcare partituri MusicXML și MIDI, afișarea partiturii
+2. Încărcare partituri MusicXML (gata; MIDI urmează) și afișarea partiturii
 3. Modul „așteaptă”, apoi tempo și scor cu note colorate
 4. Niveluri, stele, progres
 5. Mai târziu: microfon pentru pian acustic, import din poză/PDF (OMR)

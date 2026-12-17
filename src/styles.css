@@ -30,3 +30,29 @@ button.primary:focus-visible { outline: 3px solid #1f2a1f; outline-offset: 2px; 
 .held { font-weight: 600; min-height: 1.5em; }
 .log { list-style: none; margin: 8px 0 0; padding: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; color: #4a5b4a; }
 .log li { padding: 2px 0; border-bottom: 1px dashed #cfe3c8; }
+
+.tabs { display: flex; gap: 8px; margin: 12px 0 20px; flex-wrap: wrap; }
+.tabs button {
+  font: inherit; cursor: pointer; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid #cfe3c8; background: #fff; color: #1f2a1f;
+}
+.tabs button[aria-current='page'] { background: #4a8b3c; border-color: #4a8b3c; color: #fff; font-weight: 600; }
+.tabs button:focus-visible, .secondary:focus-visible, .score-pick:focus-visible, .link-danger:focus-visible,
+.file-btn:focus-within { outline: 3px solid #1f2a1f; outline-offset: 2px; }
+
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.file-btn { display: inline-block; cursor: pointer; background: #4a8b3c; color: #fff; font-weight: 600; border-radius: 999px; padding: 12px 24px; }
+.file-btn:hover { background: #3d7731; }
+.file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.secondary { font: inherit; cursor: pointer; background: #fff; border: 1px solid #4a8b3c; color: #2f6125; border-radius: 999px; padding: 11px 22px; }
+.secondary:hover { background: #e3f1dd; }
+
+.score-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.score-list li { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #cfe3c8; border-radius: 12px; padding-right: 12px; }
+.score-list li.active { border-color: #4a8b3c; box-shadow: 0 0 0 2px #cfe3c8; }
+.score-pick { flex: 1; display: flex; justify-content: space-between; gap: 12px; text-align: left; font: inherit; cursor: pointer; background: none; border: 0; padding: 12px 14px; color: inherit; border-radius: 12px; }
+.score-title { font-weight: 600; }
+.score-meta { color: #4a5b4a; }
+.link-danger { font: inherit; cursor: pointer; background: none; border: 0; color: #b3261e; text-decoration: underline; padding: 4px; }
+.score-info { color: #4a5b4a; margin: 8px 0; }
+.score-canvas { background: #fff; border: 1px solid #cfe3c8; border-radius: 12px; padding: 8px; overflow-x: auto; min-height: 80px; }
