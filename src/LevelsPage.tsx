@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { LEVELS, PATH, pieceById, type Piece } from './curriculum';
+import { PieceEditor } from './PieceEditor';
+import { loadEdits, saveEdits, withEdit, type Edit, type Edits } from './pieceEdits';
 import { PracticeArea } from './PracticeArea';
 import {
   applyResult, isUnlocked, levelStatus, loadProgress, nextPiece, saveProgress, starsOf, STARS_TO_UNLOCK, type Progress, type Result,
@@ -39,7 +41,10 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
 
   // results can follow each other before React re-renders, so keep the latest progress here too
   const latest = useRef(progress);
-  const piece = pieceById(selectedId) ?? PATH[0];
+  const [edits, setEdits] = useState<Edits>(() => loadEdits());
+  const [editRev, setEditRev] = useState(0); // restarts the practice panels when the notes change
+  const base = pieceById(selectedId) ?? PATH[0];
+  const piece = useMemo(() => withEdit(base, edits[base.id]), [base, edits]);
   const score = useMemo(() => parseMusicXml(piece.xml, piece.title), [piece]);
   const total = PATH.length * 3;
   const earned = PATH.reduce((s, p) => s + starsOf(progress, p.id), 0);
@@ -47,6 +52,17 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
 
   const select = (id: string) => {
     setSelectedId(id);
+    setBeat(null);
+    setOutcome(null);
+  };
+
+  const changeEdit = (edit: Edit | null) => {
+    const next = { ...edits };
+    if (edit) next[base.id] = edit;
+    else delete next[base.id];
+    setEdits(next);
+    setSaveFailed(!saveEdits(next));
+    setEditRev((n) => n + 1);
     setBeat(null);
     setOutcome(null);
   };
@@ -145,7 +161,8 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         <p className="score-info">
           Nivelul {piece.level} · tempo {piece.tempo} · {hintFor(stars)}
         </p>
-        <PracticeArea scoreKey={piece.id} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
+        <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} onApply={changeEdit} onReset={() => changeEdit(null)} />
+        <PracticeArea scoreKey={`${piece.id}:${editRev}`} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
         {outcome && (
           <p className="msg ok" role="status">
             {outcome.text}{' '}
@@ -156,7 +173,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
             )}
           </p>
         )}
-        {saveFailed && <p className="msg error">Progresul nu s-a putut salva în browser (spațiu plin sau mod privat).</p>}
+        {saveFailed && <p className="msg error">Progresul sau modificările nu s-au putut salva în browser (spațiu plin sau mod privat).</p>}
         <ScoreView xml={piece.xml} highlightBeat={beat} />
       </section>
     </>

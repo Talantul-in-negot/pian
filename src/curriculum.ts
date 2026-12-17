@@ -30,6 +30,8 @@ export interface Piece {
   level: number;
   tempo: number;
   xml: string;
+  /** The piece as written in the notation, so it can be edited. */
+  spec: PieceSpec;
 }
 
 export interface Level {
@@ -285,6 +287,7 @@ export const LEVELS: Level[] = SPECS.map((level, i) => ({
     level: i + 1,
     tempo: spec.tempo,
     xml: buildPieceXml(spec),
+    spec,
   })),
 }));
 

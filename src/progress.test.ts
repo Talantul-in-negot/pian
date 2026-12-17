@@ -4,7 +4,7 @@ import {
   applyResult, isUnlocked, levelStatus, loadProgress, nextPiece, saveProgress, starsFor, type Progress, type Result,
 } from './progress';
 
-const piece = (id: string, level: number): Piece => ({ id, title: id, level, tempo: 80, xml: '' });
+const piece = (id: string, level: number): Piece => ({ id, title: id, level, tempo: 80, xml: '', spec: { id, title: id, tempo: 80, rh: '' } });
 // level 1: a, b   level 2: c, d
 const path = [piece('a', 1), piece('b', 1), piece('c', 2), piece('d', 2)];
 const levels: Level[] = [
