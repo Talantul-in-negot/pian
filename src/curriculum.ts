@@ -184,26 +184,32 @@ const SPECS: LevelSpec[] = [
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq C4q A3q | F3h.',
       },
       {
-        // Carol no. 272 of a hymnal (French melody), F major. The right hand is the soprano line, read from the print and
-        // checked against a clean engraving (melodia.ro, in G major, one tone higher). The left hand is the bass voice for
-        // the verse (bars 1-8) and the first three bars of each refrain (9-11, 15-17); the other bars are a simplified bass
-        // (F and C roots), because the print is crowded with pencil marks there. The repeats are written out in full.
+        // Carol no. 272 of a hymnal (French melody), F major, written for four voices. Each hand plays two of them: the right
+        // hand soprano + alto, the left hand tenor + bass, as two notes on one stem (C3q+C4q). The verse (bars 1-8) is read
+        // in full that way. The refrain is polyphonic (the voices move on their own, with slurs and pencil marks), and the
+        // notation has one voice per hand, so there the right hand plays the soprano line and the left hand the bass voice
+        // (a simplified bass in bars 12-14 and 18-20); only the last chord is in full. In bars 4 and 8 the tenor holds a
+        // C while the bass moves; it is written as C4 played again with each bass note. The repeats are written out.
         id: 'ingeri-mii',
         title: 'Îngeri mii în ceruri cântă',
         tempo: 96,
         fifths: -1,
         rh:
           // verse, twice (the second time with the next lines of the text)
-          'A4q A4q A4q A4e C5e | C5q. Bb4e A4q F4q | A4q A4e G4e A4q A4e C5e | C5q. Bb4e A4h | ' +
-          'A4q A4q A4q A4e C5e | C5q. Bb4e A4q F4q | A4q A4e G4e A4q A4e C5e | C5q. Bb4e A4h | ' +
+          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
+          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
+          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
+          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
           // refrain "Glo-o-o-rie", then the refrain again with the ending
           'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | ' +
-          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | F4w',
+          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | C4w+F4w',
         lh:
-          'F3q F3q F3q F3q | E3q. E3e F3q F3q | F3q F3q F3q F3q | C3q D3e E3e F3h | ' +
-          'F3q F3q F3q F3q | E3q. E3e F3q F3q | F3q F3q F3q F3q | C3q D3e E3e F3h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q+C4q D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q+C4q D3e+C4e E3e+C4e F3h+C4h | ' +
           'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | ' +
-          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w',
+          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w+A3w',
       },
       {
         // "We Wish You a Merry Christmas" from a printed score (G major, 3/4, with an anacrusis). The print has no repeat
@@ -226,6 +232,45 @@ const SPECS: LevelSpec[] = [
           'rq | B2h. | C3h. | C#3h. | D3h rq | D#3h. | E3h rq | C3h D3e C3e | B2e A2e G2q rq | ' +
           'B2h. | D3h. | E3q D3q C#3q | D3h rq | G3q F#3q E3q | F#3h rq | G3q F#3e E3e D3e C3e | B2h rq | ' +
           'B2h. | C3h. | C#3h. | D3h rq | D#3h. | E3h rq | C3h D3e C3e | B2e A2e G2q rq',
+      },
+      {
+        // "God Rest You Merry, Gentlemen" from a printed score (D minor, 4/4, one flat). It starts with an eighth-note pickup
+        // and has a repeat with a 1st and a 2nd ending: written out in full (the pickup of the repeat is the last eighth of
+        // the 1st ending). The B flats are written out, as in the other pieces. Bass bars 2-4 and 6-8 are the least sure.
+        id: 'god-rest',
+        title: 'God Rest You Merry, Gentlemen',
+        tempo: 100,
+        fifths: -1,
+        rh:
+          // pickup, then bars 1-9 and the 1st ending
+          'D4e | D4e A4e A4e G4e F4e E4e D4e C4e | D4e E4e F4e G4e A4q. D4e | D4e A4e A4e G4e F4e E4e D4e C4e | D4e E4e F4e G4e A4q. A4e | ' +
+          'Bb4e G4e A4e Bb4e C5e D5e A4e G4e | F4e D4e E4e F4e G4q F4e G4e | A4q Bb4e A4e G4q A4e G4e | F4e D4e E4e F4e G4q F4e G4e | ' +
+          'A4e Bb4e C5e D5e A4e G4e A4e G4e | F4q E4q D4q. D4e | ' +
+          // the repeat, now with the 2nd ending
+          'D4e A4e A4e G4e F4e E4e D4e C4e | D4e E4e F4e G4e A4q. D4e | D4e A4e A4e G4e F4e E4e D4e C4e | D4e E4e F4e G4e A4q. A4e | ' +
+          'Bb4e G4e A4e Bb4e C5e D5e A4e G4e | F4e D4e E4e F4e G4q F4e G4e | A4q Bb4e A4e G4q A4e G4e | F4e D4e E4e F4e G4q F4e G4e | ' +
+          'A4e Bb4e C5e D5e A4e G4e A4e G4e | F4q E4q D4h',
+        lh:
+          're | D3q A3q D3q A3q | D3q A3q D3q A3q | D3q A3q D3q A3q | D3q A3q D3q A3q | ' +
+          'G3q F3q E3q D3q | A3q G3q E3q D3q | F3q F3q E3q E3q | A3q G3q E3q D3q | ' +
+          'F3q E3q D3q A3q | D3q A3q D3q. A3e | ' +
+          'D3q A3q D3q A3q | D3q A3q D3q A3q | D3q A3q D3q A3q | D3q A3q D3q A3q | ' +
+          'G3q F3q E3q D3q | A3q G3q E3q D3q | F3q F3q E3q E3q | A3q G3q E3q D3q | ' +
+          'F3q E3q D3q A3q | D3q A3q D3h',
+      },
+      {
+        // "The First Noel" from a printed score (C major, 3/4), with a two-eighth pickup. The last bar is a half note,
+        // which together with the pickup makes one bar; it is padded with a quarter rest. The bass bars 2-7 are the least sure.
+        id: 'first-noel',
+        title: 'The First Noel',
+        tempo: 96,
+        time: [3, 4],
+        rh:
+          'E4e D4e | C4q. D4e E4e F4e | G4h A4e B4e | C5q B4q A4q | G4h A4e B4e | C5q B4q A4q | G4q A4q B4q | C5q G4q F4q | E4h E4e D4e | ' +
+          'C4q. D4e E4e F4e | G4h A4e B4e | C5q B4q A4q | G4h. | C5q B4q A4q | G4q A4q B4q | C5q G4q F4q | E4h rq',
+        lh:
+          'rq | C3q E3q G3q | C3q G3q F3q | E3q D3q F3q | E3q G3q F3q | E3q D3q F3q | E3q F3q G3q | E3q E3q D3q | C3h rq | ' +
+          'A2q E3q C3q | B2q E3q G3q | A2q C3q E3q | B2q E3q G3q | A2q C3q E3q | B2q D3q G3q | C3q E3q G3q | C3h rq',
       },
     ],
   },
