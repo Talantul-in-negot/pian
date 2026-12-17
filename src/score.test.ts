@@ -2,7 +2,7 @@
 import { zipSync, strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_XML } from './sample';
-import { extractXml, parseMusicXml, ScoreError } from './score';
+import { extractXml, measureNumbers, parseMusicXml, ScoreError, sliceMeasures } from './score';
 
 const wrap = (body: string, divisions = 1) =>
   `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"/></part-list><part id="P1">` +
@@ -118,5 +118,17 @@ describe('extractXml', () => {
 
   it('reports a corrupt .mxl', () => {
     expect(() => extractXml(strToU8('this is not a zip'), 'x.mxl')).toThrow(ScoreError);
+  });
+});
+
+describe('a passage of a piece', () => {
+  it('keeps only the chosen measures and starts them at beat 0', async () => {
+    const { buildPieceXml } = await import('./curriculum');
+    const score = parseMusicXml(buildPieceXml({ id: 't', title: 'T', tempo: 60, rh: 'C4w | D4w | E4w | F4w' }));
+    expect(measureNumbers(score)).toEqual([1, 2, 3, 4]);
+    const part = sliceMeasures(score, 2, 3);
+    expect(part.notes.map((n) => [n.midi, n.start])).toEqual([[62, 0], [64, 4]]);
+    expect(part.totalBeats).toBe(8);
+    expect(part.measures).toBe(2);
   });
 });

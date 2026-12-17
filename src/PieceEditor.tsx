@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, type PieceSpec } from './curriculum';
+import { appendToken, bars, noteToken, removeLast, replaceBars, tidy, type Length } from './noteInput';
 import { MAX_TEMPO, MIN_TEMPO, type Edit } from './pieceEdits';
+import type { MidiApi } from './useMidi';
 
 interface Props {
   /** The piece as it is now (with any earlier edit). */
@@ -8,15 +10,72 @@ interface Props {
   edited: boolean;
   onApply: (edit: Edit) => void;
   onReset: () => void;
+  midi: MidiApi;
 }
 
+const LENGTHS: { id: Length; label: string }[] = [
+  { id: 'w', label: 'întreagă' },
+  { id: 'h', label: 'doime' },
+  { id: 'q', label: 'pătrime' },
+  { id: 'e', label: 'optime' },
+  { id: 's', label: '16-ime' },
+];
+
+/** Notes struck within this time are one chord. */
+const CHORD_MS = 140;
+
 /** Lets the learner change a piece's notes and tempo, in the same notation the pieces are written in. */
-export function PieceEditor({ spec, edited, onApply, onReset }: Props) {
+export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
   const [open, setOpen] = useState(false);
   const [rh, setRh] = useState(spec.rh);
   const [lh, setLh] = useState(spec.lh ?? '');
   const [tempo, setTempo] = useState(String(spec.tempo));
   const [error, setError] = useState<string | null>(null);
+  // writing by playing: which hand, the length of the next note, and the keys struck for it
+  const [hand, setHand] = useState<'rh' | 'lh'>('rh');
+  const [length, setLength] = useState<Length>('q');
+  const [dotted, setDotted] = useState(false);
+  // writing only a section: the notes go into a draft that then replaces bars from..to of the hand
+  const [section, setSection] = useState(false);
+  const [from, setFrom] = useState('1');
+  const [to, setTo] = useState('1');
+  const [draft, setDraft] = useState('');
+  const live = useRef({ hand, length, dotted, spec, section });
+  live.current = { hand, length, dotted, spec, section };
+  const pending = useRef<{ notes: number[]; timer?: ReturnType<typeof setTimeout> }>({ notes: [] });
+
+  const write = (midis: number[]) => {
+    const { hand: h, length: l, dotted: d, spec: sp, section: sec } = live.current;
+    const token = noteToken(midis, l, d, sp.fifths ?? 0);
+    try {
+      if (sec) setDraft((t) => appendToken(t, token, sp.time));
+      else (h === 'rh' ? setRh : setLh)((t) => appendToken(t, token, sp.time));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nota nu poate fi scrisă.');
+    }
+  };
+
+  const { subscribe } = midi; // stable: the effect must not restart on every key struck
+  useEffect(() => {
+    if (!open) return;
+    const p = pending.current;
+    const stop = subscribe((ev) => {
+      if (ev.type !== 'noteOn') return;
+      p.notes.push(ev.note);
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        const notes = p.notes;
+        p.notes = [];
+        write(notes);
+      }, CHORD_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(p.timer);
+      p.notes = [];
+    };
+  }, [open, subscribe]);
 
   useEffect(() => {
     setRh(spec.rh);
@@ -25,13 +84,30 @@ export function PieceEditor({ spec, edited, onApply, onReset }: Props) {
     setError(null);
   }, [spec.rh, spec.lh, spec.tempo]);
 
+  function putSection() {
+    const a = Math.round(Number(from));
+    const b = Math.round(Number(to));
+    if (!(a >= 1) || !(b >= a)) {
+      setError('Alege măsurile: „de la” trebuie să fie cel puțin 1, iar „până la” nu mai mic decât „de la”.');
+      return;
+    }
+    const mine = hand === 'rh' ? rh : lh;
+    if (a > bars(mine).length + 1) {
+      setError(`Mâna are ${bars(mine).length} măsuri; secțiunea poate începe cel mult la măsura ${bars(mine).length + 1}.`);
+      return;
+    }
+    (hand === 'rh' ? setRh : setLh)(replaceBars(mine, a, b, draft));
+    setDraft('');
+    setError(null);
+  }
+
   function apply() {
     const bpm = Math.round(Number(tempo));
     if (!Number.isFinite(bpm) || bpm < MIN_TEMPO || bpm > MAX_TEMPO) {
       setError(`Tempoul trebuie să fie între ${MIN_TEMPO} și ${MAX_TEMPO}.`);
       return;
     }
-    const edit: Edit = { rh: rh.trim(), lh: lh.trim() || undefined, tempo: bpm };
+    const edit: Edit = { rh: tidy(rh), lh: tidy(lh) || undefined, tempo: bpm };
     try {
       buildPieceXml({ ...spec, ...edit }); // throws, with the measure, if a bar does not add up
     } catch (e) {
@@ -60,6 +136,71 @@ export function PieceEditor({ spec, edited, onApply, onReset }: Props) {
         jumătate. Pauză: <code>rq</code>. Acord: <code>C3h+G3h</code>. Măsurile se despart cu <code>|</code> și fiecare
         trebuie să aibă exact timpii măsurii. Mâna stângă are același număr de măsuri ca dreapta.
       </p>
+      <div className="note-input" role="group" aria-label="Notează cântând la orgă">
+        <p className="hint">
+          <b>Notează cântând:</b> alege mâna și durata, apoi cântă la orgă; nota (sau acordul, dacă apeși mai multe clape
+          deodată) se scrie singură, iar măsura se închide când e plină. Apoi apasă „Aplică”.
+          {midi.status !== 'ready' && ' Orga nu e conectată: conecteaz-o mai jos, la „Conectează orga”.'}
+        </p>
+        <div className="practice-row">
+          <button aria-pressed={hand === 'rh'} onClick={() => setHand('rh')}>
+            Mâna dreaptă
+          </button>
+          <button aria-pressed={hand === 'lh'} onClick={() => setHand('lh')}>
+            Mâna stângă
+          </button>
+        </div>
+        <div className="practice-row">
+          {LENGTHS.map((l) => (
+            <button key={l.id} aria-pressed={length === l.id} onClick={() => setLength(l.id)}>
+              {l.label}
+            </button>
+          ))}
+          <label>
+            <input type="checkbox" checked={dotted} onChange={(e) => setDotted(e.target.checked)} /> cu punct
+          </label>
+        </div>
+        <div className="practice-row">
+          <label>
+            <input type="checkbox" checked={section} onChange={(e) => setSection(e.target.checked)} /> doar o secțiune
+          </label>
+          {section && (
+            <>
+              <label>
+                măsurile de la <input type="number" min={1} value={from} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label>
+                până la <input type="number" min={1} value={to} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </>
+          )}
+        </div>
+        {section && (
+          <p className="hint">
+            Ce cânți se adună aici: <code>{draft || '(nimic încă)'}</code>{' '}
+            <button className="secondary" onClick={putSection} disabled={!draft}>
+              Pune în măsurile {from}–{to}
+            </button>{' '}
+            <button className="secondary" onClick={() => setDraft('')} disabled={!draft}>
+              Șterge secțiunea scrisă
+            </button>
+          </p>
+        )}
+        <div className="practice-row">
+          <button className="secondary" onClick={() => write([])}>
+            Pauză
+          </button>
+          <button
+            className="secondary"
+            onClick={() => (section ? setDraft(removeLast(draft)) : hand === 'rh' ? setRh(removeLast(rh)) : setLh(removeLast(lh)))}
+          >
+            Șterge ultima notă
+          </button>
+          <button className="secondary" onClick={() => (section ? setDraft((t) => t.trimEnd() + ' |') : hand === 'rh' ? setRh((t) => t.trimEnd() + ' |') : setLh((t) => t.trimEnd() + ' |'))}>
+            Închide măsura
+          </button>
+        </div>
+      </div>
       <label>
         Mâna dreaptă
         <textarea value={rh} onChange={(e) => setRh(e.target.value)} rows={6} spellCheck={false} />

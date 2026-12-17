@@ -162,7 +162,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         <p className="score-info">
           Nivelul {piece.level} · tempo {piece.tempo} · {hintFor(stars)}
         </p>
-        <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} onApply={changeEdit} onReset={() => changeEdit(null)} />
+        <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} onApply={changeEdit} onReset={() => changeEdit(null)} midi={midi} />
         <PracticeArea scoreKey={`${piece.id}:${editRev}`} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
         {outcome && (
           <p className="msg ok" role="status">

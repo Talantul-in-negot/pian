@@ -31,6 +31,24 @@ export interface Score {
 
 export class ScoreError extends Error {}
 
+/** The measure numbers that have notes, in order. */
+export function measureNumbers(score: Score): number[] {
+  return [...new Set(score.notes.map((n) => n.measure))].sort((a, b) => a - b);
+}
+
+/**
+ * Only a passage of the piece, measures `from` to `to` (as numbered on the score), starting at beat 0 so it is practised
+ * like a piece of its own. The passage starts at its first note, so a rest before it is not counted.
+ */
+export function sliceMeasures(score: Score, from: number, to: number): Score {
+  const notes = score.notes.filter((n) => n.measure >= from && n.measure <= to);
+  if (notes.length === 0) return score;
+  const origin = Math.min(...notes.map((n) => n.start));
+  const shifted = notes.map((n) => ({ ...n, start: n.start - origin }));
+  const totalBeats = Math.max(...shifted.map((n) => n.start + n.duration));
+  return { ...score, notes: shifted, totalBeats, measures: new Set(notes.map((n) => n.measure)).size };
+}
+
 const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 const kids = (el: Element, name: string) => Array.from(el.children).filter((c) => c.localName === name);

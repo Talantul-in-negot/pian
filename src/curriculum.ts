@@ -55,6 +55,17 @@ interface Parsed {
   dot: boolean;
 }
 
+/** Length of one token of the notation (a note, a chord or a rest), in beats. */
+export function tokenBeats(token: string): number {
+  return parseToken(token).length / DIVISIONS;
+}
+
+/** Beats in one bar of a time signature (default 4/4). */
+export function beatsPerBarOf(time?: [number, number]): number {
+  const [beats, unit] = time ?? [4, 4];
+  return (beats * 4) / unit;
+}
+
 function parseToken(token: string): Parsed {
   const parts = token.split('+');
   let length = -1;
