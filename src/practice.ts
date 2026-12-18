@@ -43,26 +43,36 @@ export interface Run {
   pressed: number[];
   /** Wrong notes played at each step. */
   wrong: number[][];
+  /** The piece moved on after a wrong note and nothing right has been played since: a late fix of the step before is allowed. */
+  movedOn?: boolean;
 }
 
-export type Outcome = 'partial' | 'advanced' | 'wrong' | 'ignored' | 'finished';
+export type Outcome = 'partial' | 'advanced' | 'wrong' | 'ignored' | 'finished' | 'corrected';
 
 export const newRun = (steps: Step[]): Run => ({ index: 0, pressed: [], wrong: steps.map(() => []) });
 
-export function pressNote(run: Run, steps: Step[], midi: number): { run: Run; outcome: Outcome } {
+/**
+ * A note struck at the current step. A wrong note is written down as a mistake; with `moveOn` the piece then goes on to
+ * the next step (the learner keeps playing and only the mistakes are counted), otherwise it waits for the right note.
+ */
+export function pressNote(run: Run, steps: Step[], midi: number, moveOn = false): { run: Run; outcome: Outcome } {
   if (run.index >= steps.length) return { run, outcome: 'finished' };
   const step = steps[run.index];
 
   if (!step.notes.includes(midi)) {
     const wrong = run.wrong.map((w, i) => (i === run.index ? [...w, midi] : w));
-    return { run: { ...run, wrong }, outcome: 'wrong' };
+    if (!moveOn) return { run: { ...run, wrong }, outcome: 'wrong' };
+    // a note of the step just left, played right after the mistake, is the learner fixing it: the mistake stays written
+    // down once, and the fix is neither a second mistake nor a move
+    if (run.movedOn && run.index > 0 && steps[run.index - 1].notes.includes(midi)) return { run, outcome: 'corrected' };
+    return { run: { ...run, wrong, index: run.index + 1, pressed: [], movedOn: true }, outcome: 'wrong' };
   }
   if (run.pressed.includes(midi)) return { run, outcome: 'ignored' }; // key bounced or struck twice
 
   const pressed = [...run.pressed, midi];
-  if (pressed.length < step.notes.length) return { run: { ...run, pressed }, outcome: 'partial' };
+  if (pressed.length < step.notes.length) return { run: { ...run, pressed, movedOn: false }, outcome: 'partial' };
   const index = run.index + 1;
-  return { run: { ...run, index, pressed: [] }, outcome: index >= steps.length ? 'finished' : 'advanced' };
+  return { run: { ...run, index, pressed: [], movedOn: false }, outcome: index >= steps.length ? 'finished' : 'advanced' };
 }
 
 export interface Summary {

@@ -108,3 +108,41 @@ describe('summarize', () => {
     expect(summarize(newRun(steps), steps)).toMatchObject({ finished: false, percent: 0, completedSteps: 0 });
   });
 });
+
+describe('moving on after a mistake', () => {
+  const steps = [
+    { start: 0, measure: 1, notes: [60] },
+    { start: 1, measure: 1, notes: [62] },
+    { start: 2, measure: 2, notes: [64] },
+  ];
+
+  it('writes the mistake down and goes on to the next step', () => {
+    let run = newRun(steps);
+    ({ run } = pressNote(run, steps, 61, true)); // wrong at step 1: moves on
+    expect(run.index).toBe(1);
+    expect(run.wrong[0]).toEqual([61]);
+    ({ run } = pressNote(run, steps, 62, true));
+    const { run: end, outcome } = pressNote(run, steps, 64, true);
+    expect(outcome).toBe('finished');
+    const s = summarize(end, steps);
+    expect(s).toMatchObject({ finished: true, cleanSteps: 2, wrongNotes: 1, problemMeasures: [1], percent: 67 });
+  });
+
+  it('still waits for the right note when asked to', () => {
+    const { run, outcome } = pressNote(newRun(steps), steps, 61);
+    expect(outcome).toBe('wrong');
+    expect(run.index).toBe(0);
+  });
+
+  it('does not count a fix of the step just missed as a second mistake', () => {
+    let run = newRun(steps);
+    ({ run } = pressNote(run, steps, 61, true)); // wrong at step 1, moves on to step 2
+    const fix = pressNote(run, steps, 60, true); // the note of step 1, played late
+    expect(fix.outcome).toBe('corrected');
+    expect(fix.run.index).toBe(1);
+    expect(fix.run.wrong.flat()).toEqual([61]);
+    // after a right note at the current step, an old note is a mistake again
+    ({ run } = pressNote(fix.run, steps, 62, true));
+    expect(pressNote(run, steps, 60, true).outcome).toBe('wrong');
+  });
+});

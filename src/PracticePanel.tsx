@@ -13,15 +13,22 @@ interface Feedback {
 
 const names = (notes: number[]) => notes.map(noteName).join(' + ');
 
-function describe(outcome: Outcome, played: number, before: Run, steps: Step[]): Feedback | null {
+function describe(outcome: Outcome, played: number, before: Run, steps: Step[], moveOn: boolean): Feedback | null {
   const left = steps[before.index]?.notes.filter((n) => !before.pressed.includes(n) && n !== played) ?? [];
   switch (outcome) {
     case 'wrong': {
       const need = steps[before.index].notes.filter((n) => !before.pressed.includes(n));
-      return { kind: 'wrong', text: `Ai cântat ${noteName(played)}. Trebuie: ${names(need)}` };
+      return {
+        kind: 'wrong',
+        text: moveOn
+          ? `Ai cântat ${noteName(played)}, trebuia ${names(need)}. Am notat greșeala; mergi mai departe.`
+          : `Ai cântat ${noteName(played)}. Trebuie: ${names(need)}`,
+      };
     }
     case 'partial':
       return { kind: 'partial', text: `Bine! Mai lipsește: ${names(left)}` };
+    case 'corrected':
+      return { kind: 'partial', text: `${noteName(played)}: bine, dar greșeala de adineauri rămâne notată. Continuă.` };
     case 'advanced':
       return { kind: 'ok', text: 'Corect!' };
     case 'finished':
@@ -46,14 +53,16 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
   const [run, setRun] = useState<Run>(() => newRun(steps));
   const [active, setActive] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  // a wrong note is only written down and the piece goes on (the default); switch off to wait for the right note
+  const [moveOn, setMoveOn] = useState(true);
 
   // The MIDI handler reads this, not React state: two notes of a chord can arrive before React re-renders.
-  const latest = useRef({ run, active, steps });
-  latest.current = { run, active, steps };
+  const latest = useRef({ run, active, steps, moveOn });
+  latest.current = { run, active, steps, moveOn };
 
   useEffect(() => {
     const fresh = newRun(steps);
-    latest.current = { run: fresh, active: false, steps };
+    latest.current = { ...latest.current, run: fresh, active: false, steps };
     setRun(fresh);
     setActive(false);
     setFeedback(null);
@@ -64,10 +73,10 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
       midi.subscribe((ev) => {
         const cur = latest.current;
         if (!cur.active || ev.type !== 'noteOn') return;
-        const { run: next, outcome } = pressNote(cur.run, cur.steps, ev.note);
+        const { run: next, outcome } = pressNote(cur.run, cur.steps, ev.note, cur.moveOn);
         latest.current = { ...cur, run: next };
         setRun(next);
-        const fb = describe(outcome, ev.note, cur.run, cur.steps);
+        const fb = describe(outcome, ev.note, cur.run, cur.steps, cur.moveOn);
         if (fb) setFeedback(fb);
       }),
     [midi.subscribe], // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,7 +89,7 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
 
   function start() {
     const fresh = newRun(steps);
-    latest.current = { run: fresh, active: true, steps };
+    latest.current = { ...latest.current, run: fresh, active: true, steps };
     setRun(fresh);
     setActive(true);
     setFeedback(null);
@@ -116,6 +125,10 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
             <option value="right">doar dreapta</option>
             <option value="left">doar stânga</option>
           </select>
+        </label>
+        <label>
+          <input type="checkbox" checked={moveOn} onChange={(e) => setMoveOn(e.target.checked)} /> la o greșeală merg mai departe
+          (doar o notez)
         </label>
       </div>
 
