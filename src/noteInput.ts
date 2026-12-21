@@ -281,3 +281,25 @@ export function removeRest(text: string, at: At): string {
   }
   throw new Error('Pauza nu poate fi scoasă fără să rămână măsura incompletă. Apasă „pune notă aici” în locul ei.');
 }
+
+const SHARP_ORDER = 'FCGDAEB';
+
+/** What the key signature does to a letter: 1 sharp, -1 flat, 0 nothing. */
+function keyAlter(fifths: number, letter: string): number {
+  const i = SHARP_ORDER.indexOf(letter);
+  if (fifths > 0) return i < fifths ? 1 : 0;
+  return 6 - i < -fifths ? -1 : 0;
+}
+
+/**
+ * Another key signature: the notes stay on their lines, so those that followed the old signature follow the new one.
+ * A note with its own sharp, flat or natural keeps it.
+ */
+export function changeKey(text: string, from: number, to: number): string {
+  return text.replace(/([A-G])([#b]?)(?=\d)/g, (all, letter: string, sign: string) => {
+    const alter = sign === '#' ? 1 : sign === 'b' ? -1 : 0;
+    if (alter !== keyAlter(from, letter)) return all;
+    const next = keyAlter(to, letter);
+    return `${letter}${next === 1 ? '#' : next === -1 ? 'b' : ''}`;
+  });
+}

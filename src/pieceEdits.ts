@@ -1,14 +1,14 @@
 import { buildPieceXml, type Piece, type PieceSpec } from './curriculum';
 
 /** The user's own changes to the pieces of the learning path, kept in this browser only. */
-export type Edit = Pick<PieceSpec, 'rh' | 'lh' | 'tempo'>;
+export type Edit = Pick<PieceSpec, 'rh' | 'lh' | 'tempo' | 'fifths' | 'circledKey'>;
 export type Edits = Record<string, Edit>;
 
 const KEY = 'pian.edits.v1';
 
 const isEdit = (v: unknown): v is Edit => {
   const e = v as Edit | null;
-  return !!e && typeof e.rh === 'string' && (e.lh === undefined || typeof e.lh === 'string') && Number.isFinite(e.tempo);
+  return !!e && typeof e.rh === 'string' && (e.lh === undefined || typeof e.lh === 'string') && Number.isFinite(e.tempo) && (e.fifths === undefined || (Number.isInteger(e.fifths) && Math.abs(e.fifths) <= 7));
 };
 
 export function loadEdits(storage: Storage = localStorage): Edits {

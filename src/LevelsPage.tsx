@@ -89,7 +89,9 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
 
   const changeEdit = (edit: Edit | null) => {
     const next = { ...edits };
-    if (edit) next[base.id] = edit;
+    // a change of notes keeps the key signature and its circle chosen earlier
+    const { fifths, circledKey } = edits[base.id] ?? {};
+    if (edit) next[base.id] = { ...(fifths !== undefined && { fifths }), ...(circledKey !== undefined && { circledKey }), ...edit };
     else delete next[base.id];
     setEdits(next);
     setSaveFailed(!saveEdits(next));

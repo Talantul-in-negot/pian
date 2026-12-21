@@ -130,3 +130,13 @@ describe('rests on the score', () => {
     expect(() => removeRest('C4q rs', at)).toThrow(/incompletă/);
   });
 });
+
+describe('key signature', () => {
+  it('moves the notes that follow the signature and leaves the others', async () => {
+    const { changeKey } = await import('./noteInput');
+    expect(changeKey('F4q+C5q G4e^1o! rq | F#4q Bb3h', 0, 1)).toBe('F#4q+C5q G4e^1o! rq | F#4q Bb3h');
+    expect(changeKey('F#4q C#5q F4q', 2, 0)).toBe('F4q C5q F4q');
+    expect(changeKey('B4q E4q A4q', 0, -2)).toBe('Bb4q Eb4q A4q');
+    expect(changeKey('F4q B4q', 0, 7)).toBe('F#4q B#4q');
+  });
+});

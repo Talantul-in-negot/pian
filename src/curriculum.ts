@@ -25,6 +25,8 @@ export interface PieceSpec {
   lh?: string;
   /** Indexes of the bars (0 = the first one, a pickup included) that begin a new row, as on the printed sheet. */
   rows?: number[];
+  /** A circle around the key signature, as a reminder. */
+  circledKey?: boolean;
 }
 
 export interface Piece {
@@ -142,7 +144,7 @@ export function buildPieceXml(spec: PieceSpec): string {
     ? '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'
     : '<clef><sign>G</sign><line>2</line></clef>';
   const first =
-    `<attributes><divisions>${DIVISIONS}</divisions><key><fifths>${spec.fifths ?? 0}</fifths></key>` +
+    `<attributes><divisions>${DIVISIONS}</divisions><key><fifths>${spec.fifths ?? 0}</fifths></key>${spec.circledKey ? '<!--circled-key-->' : ''}` +
     `<time><beats>${beats}</beats><beat-type>${unit}</beat-type></time>${clefs}</attributes>` +
     `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>` +
     `<per-minute>${spec.tempo}</per-minute></metronome></direction-type><sound tempo="${spec.tempo}"/></direction>`;
@@ -317,9 +319,9 @@ const SPECS: LevelSpec[] = [
           'A4e.+F#4e. G4s+E4s F#4e+D4e G4e+E4e | F#4q+D4q E4q+C#4q | D4h',
         lh:
           'D3q+D4q D3e.+D4e. D3s+D4s | D3q.+D4q. G2e+B3e | A2q+A3q A2q+G3q | D3q.+F#3q. F#3e+D4e | ' +
-          'G3q.+D4q. G3e+D4e | A3q. A3e | D3q.+A3q. re | D3h+F#3h | ' +
-          'D3q+A3q D3q+A3q | D3q+F#3q A2q+E3q | D3q+A3q D3q+A3q | D3h+A3h | A2q+E3q D3q+A3q | A2h+E3h | E3q+B3q A2q+E3q | ' +
-          'D3q.+F#3q. D3e+D4e | D3q+A3q A2q+E3q | A2q+A3q A2q+G3q | D3h+F#3h',
+          'G3q.+D4q. G3e+D4e | A3q. A3e | D3q.+A3q. re | D3h | D3h | D3h | D3h | rq re D3e+A3e | ' +
+          'D3e+A3e D3e+A3e D3e+A3e D3e+A3e | G3q.+A3q. A2e+A3e | A2e+A3e A2e+A3e A2e+A3e A2e+A3e | ' +
+          'D3q.+F#3q. D3e+D4e | D3q.+D4q. G2e+B3e | A2q+A3q A2e+A3e A2e+G3e | D3h+F#3h',
       },
     ],
   },

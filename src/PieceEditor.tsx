@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, type PieceSpec } from './curriculum';
-import { appendToken, bars, noteToken, removeLast, listNotes, replaceBars, setFinger, setMark, tidy, type Length } from './noteInput';
+import { appendToken, bars, changeKey, noteToken, removeLast, listNotes, replaceBars, setFinger, setMark, tidy, type Length } from './noteInput';
 import { MAX_TEMPO, MIN_TEMPO, type Edit } from './pieceEdits';
 import type { MidiApi } from './useMidi';
 
@@ -125,6 +125,27 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
   }
   const putFinger = (finger: string | null, circled = circle) => change((text, at) => setFinger(text, at, finger, circled));
 
+  const fifths = spec.fifths ?? 0;
+  const keyName = fifths === 0 ? 'fără diezi sau bemoli' : fifths > 0 ? `${fifths} ♯` : `${-fifths} ♭`;
+
+  /** One sharp more (+1) or one sharp less / one flat more (-1), shown on the score at once. */
+  function moveKey(step: number) {
+    const to = fifths + step;
+    const nextRh = changeKey(rh, fifths, to);
+    const nextLh = changeKey(lh, fifths, to);
+    const edit: Edit = { rh: tidy(nextRh), lh: tidy(nextLh) || undefined, tempo: Math.round(Number(tempo)), fifths: to };
+    try {
+      buildPieceXml({ ...spec, ...edit });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Armura nu poate fi schimbată.');
+      return;
+    }
+    setRh(nextRh);
+    setLh(nextLh);
+    setError(null);
+    onApply(edit);
+  }
+
   function apply() {
     const bpm = Math.round(Number(tempo));
     if (!Number.isFinite(bpm) || bpm < MIN_TEMPO || bpm > MAX_TEMPO) {
@@ -227,6 +248,28 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
           </button>
           <button className="secondary" onClick={() => (section ? setDraft((t) => t.trimEnd() + ' |') : hand === 'rh' ? setRh((t) => t.trimEnd() + ' |') : setLh((t) => t.trimEnd() + ' |'))}>
             Închide măsura
+          </button>
+        </div>
+      </div>
+      <div className="note-input" role="group" aria-label="Armura">
+        <p className="hint">
+          <b>Armura (gama):</b> notele rămân pe aceleași linii; cele atinse de armură urcă sau coboară cu un semiton.
+        </p>
+        <div className="practice-row">
+          <button className="secondary" disabled={fifths <= -7} onClick={() => moveKey(-1)}>
+            ▼ coboară (♭)
+          </button>
+          <b>{keyName}</b>
+          <button className="secondary" disabled={fifths >= 7} onClick={() => moveKey(1)}>
+            ▲ urcă (♯)
+          </button>
+          <button
+            className="secondary"
+            disabled={fifths === 0}
+            aria-pressed={!!spec.circledKey}
+            onClick={() => onApply({ rh: spec.rh, lh: spec.lh, tempo: spec.tempo, circledKey: !spec.circledKey })}
+          >
+            {spec.circledKey ? 'Scoate cercul de pe armură' : '○ Încercuiește armura'}
           </button>
         </div>
       </div>
