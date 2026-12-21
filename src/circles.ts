@@ -2,6 +2,8 @@ import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import type { ScoreNote } from './score';
 
 const CLASS = 'note-circle';
+/** The `midi` of a drawn rest. */
+export const REST = -1;
 
 /** A drawn note: which one it is, and the SVG element of its head. */
 export interface Head extends NoteHit {
@@ -28,8 +30,16 @@ export function noteHeads(osmd: OpenSheetMusicDisplay): Head[] {
           for (const voice of entry.graphicalVoiceEntries) {
             for (const g of voice.notes) {
               const source = g.sourceNote;
-              if (source.isRest()) continue;
               const beat = source.getAbsoluteTimestamp().RealValue * 4;
+              if (source.isRest()) {
+                try {
+                  const el = (g as unknown as { getSVGGElement(): SVGGraphicsElement | undefined }).getSVGGElement();
+                  if (el) out.push({ beat, staff: staffIndex + 1, midi: REST, el, rest: [] });
+                } catch {
+                  /* a rest that is not drawn */
+                }
+                continue;
+              }
               const drawn = g as unknown as {
                 getNoteheadSVGs(): SVGGraphicsElement[];
                 getStemSVG?(): SVGGraphicsElement | undefined;

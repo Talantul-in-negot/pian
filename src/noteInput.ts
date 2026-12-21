@@ -183,10 +183,13 @@ function rests(beats: number): string[] {
 export function setLength(text: string, at: At, length: Length, dotted: boolean): string {
   const all = tokensOf(text);
   const bar = all[at.bar];
-  const changed = bar[at.token]
-    .split('+')
-    .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, `${length}${dotted ? '.' : ''}`))
-    .join('+');
+  const to = `${length}${dotted ? '.' : ''}`;
+  const changed = bar[at.token].startsWith('r')
+    ? `r${to}`
+    : bar[at.token]
+        .split('+')
+        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, to))
+        .join('+');
   let diff = tokenBeats(bar[at.token]) - tokenBeats(changed);
   let next = at.token + 1;
   while (diff < -1e-9 && next < bar.length && bar[next].startsWith('r')) diff += tokenBeats(bar[next++]);
@@ -229,4 +232,52 @@ export function removeNote(text: string, at: At): string {
 export function midiOfName(name: string): number {
   const m = /^([A-G])([#b]?)(\d)/.exec(name)!;
   return 12 * (Number(m[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C']! + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+}
+
+/** Every rest with the beat it starts on. */
+export function timedRests(text: string): (At & { start: number })[] {
+  const out: (At & { start: number })[] = [];
+  let beat = 0;
+  tokensOf(text).forEach((bar, b) =>
+    bar.forEach((token, t) => {
+      if (token.startsWith('r')) out.push({ bar: b, token: t, note: 0, start: beat });
+      beat += tokenBeats(token);
+    }),
+  );
+  return out;
+}
+
+/** A note of the same length in place of a rest. */
+export function restToNote(text: string, at: At, name: string): string {
+  const all = tokensOf(text);
+  const rest = all[at.bar][at.token];
+  if (!rest.startsWith('r')) return text;
+  all[at.bar][at.token] = `${name}${rest.slice(1)}`;
+  return join(all);
+}
+
+/** Take a rest away: the note (or rest) before it in the bar lasts that much longer. Throws when no value fits. */
+export function removeRest(text: string, at: At): string {
+  const all = tokensOf(text);
+  const bar = all[at.bar];
+  if (!bar[at.token]?.startsWith('r')) return text;
+  const prev = bar[at.token - 1];
+  if (prev !== undefined) {
+    const total = tokenBeats(prev) + tokenBeats(bar[at.token]);
+    for (const length of ['w', 'h', 'q', 'e', 's'] as const) {
+      for (const dot of ['', '.']) {
+        const longer = prev.startsWith('r')
+          ? `r${length}${dot}`
+          : prev
+              .split('+')
+              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, `${length}${dot}`))
+              .join('+');
+        if (!(dot && length === 's') && Math.abs(tokenBeats(longer) - total) < 1e-9) {
+          bar.splice(at.token - 1, 2, longer);
+          return join(all);
+        }
+      }
+    }
+  }
+  throw new Error('Pauza nu poate fi scoasă fără să rămână măsura incompletă. Apasă „pune notă aici” în locul ei.');
 }

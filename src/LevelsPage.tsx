@@ -3,8 +3,8 @@ import { LEVELS, PATH, pieceById, type Piece } from './curriculum';
 import { PieceEditor } from './PieceEditor';
 import { loadEdits, saveEdits, withEdit, type Edit, type Edits } from './pieceEdits';
 import { NotePopup, type Picked } from './NotePopup';
-import { midiOfName, timedNotes } from './noteInput';
-import type { NoteHit } from './circles';
+import { midiOfName, timedNotes, timedRests } from './noteInput';
+import { REST, type NoteHit } from './circles';
 import { PieceHistory } from './PieceHistory';
 import { PracticeArea } from './PracticeArea';
 import {
@@ -59,19 +59,24 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
   const [at, setAt] = useState<{ hand: 'rh' | 'lh'; bar: number; token: number; note: number } | null>(null);
   const picked = useMemo<Picked | null>(() => {
     if (!at) return null;
-    const found = timedNotes((at.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '').find((n) => n.bar === at.bar && n.token === at.token && n.note === at.note);
-    return found ? { ...found, hand: at.hand } : null;
+    const text = (at.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '';
+    const found = timedNotes(text).find((n) => n.bar === at.bar && n.token === at.token && n.note === at.note);
+    if (found) return { ...found, hand: at.hand };
+    const rest = timedRests(text).find((r) => r.bar === at.bar && r.token === at.token);
+    return rest ? { ...rest, hand: at.hand, rest: true, name: 'pauză', finger: null, circled: false, marked: false } : null;
   }, [at, piece]);
   const selected = useMemo<NoteHit | null>(
-    () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: midiOfName(picked.name) } : null),
+    () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: picked.rest ? REST : midiOfName(picked.name) } : null),
     [picked],
   );
   const pickNote = (hit: NoteHit | null) => {
     if (!hit) return setAt(null);
     const hand = hit.staff === 2 ? 'lh' : 'rh';
-    const found = timedNotes((hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '').find(
-      (n) => Math.abs(n.start - hit.beat) < 1e-3 && midiOfName(n.name) === hit.midi,
-    );
+    const text = (hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '';
+    const found =
+      hit.midi === REST
+        ? timedRests(text).find((r) => Math.abs(r.start - hit.beat) < 1e-3)
+        : timedNotes(text).find((n) => Math.abs(n.start - hit.beat) < 1e-3 && midiOfName(n.name) === hit.midi);
     setAt(found ? { hand, bar: found.bar, token: found.token, note: found.note } : null);
   };
 

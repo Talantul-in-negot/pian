@@ -117,3 +117,16 @@ describe('editing a note picked on the score', () => {
     expect(removeNote('C4q. D4q', at)).toBe('rq. D4q');
   });
 });
+
+describe('rests on the score', () => {
+  it('finds them by beat, fills them with a note and takes them away', async () => {
+    const { timedRests, restToNote, removeRest, setLength } = await import('./noteInput');
+    expect(timedRests('C4q rq | rh').map((r) => [r.bar, r.token, r.start])).toEqual([[0, 1, 1], [1, 0, 2]]);
+    const at = { bar: 0, token: 1, note: 0 };
+    expect(restToNote('C4q rq', at, 'B4')).toBe('C4q B4q');
+    expect(removeRest('C4q^1 rq', at)).toBe('C4h^1');
+    expect(setLength('C4h rh', at, 'q', false)).toBe('C4h rq rq');
+    expect(() => removeRest('rh C4h', { bar: 0, token: 0, note: 0 })).toThrow(/pune notă/);
+    expect(() => removeRest('C4q rs', at)).toThrow(/incompletă/);
+  });
+});

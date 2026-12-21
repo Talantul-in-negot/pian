@@ -6,6 +6,16 @@ import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
 
+/** Draw with the largest size at which every row printed on the sheet stays one row (never below half size). */
+function renderInRows(osmd: OpenSheetMusicDisplay, rows: number): void {
+  osmd.zoom = 1;
+  osmd.render();
+  while (rows > 1 && osmd.zoom > 0.5 && (osmd.GraphicSheet.MusicPages[0]?.MusicSystems.length ?? rows) > rows) {
+    osmd.zoom = Math.round((osmd.zoom - 0.05) * 100) / 100;
+    osmd.render();
+  }
+}
+
 interface Props {
   xml: string;
   /** Quarter-note beat to mark with the cursor; null or undefined hides the cursor. */
@@ -66,16 +76,30 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
     if (!el) return;
     let cancelled = false;
     let osmd: OpenSheetMusicDisplay | undefined;
+    let resize: ResizeObserver | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     setState('loading');
 
     (async () => {
       try {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
-        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above' });
+        osmd = new OpenSheetMusicDisplay(el, { autoResize: false, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above', newSystemFromXML: true });
         await osmd.load(shownXml);
         if (cancelled) return;
-        osmd.render();
+        const rows = (shownXml.match(/new-system="yes"/g)?.length ?? 0) + 1;
+        const renderer = osmd;
+        renderInRows(renderer, rows);
+        let width = el.clientWidth;
+        resize = new ResizeObserver(() => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (el.clientWidth === width) return;
+            width = el.clientWidth;
+            renderInRows(renderer, rows);
+          }, 250);
+        });
+        resize.observe(el);
         osmdRef.current = osmd;
         setState('ready');
       } catch {
@@ -85,6 +109,8 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
 
     return () => {
       cancelled = true;
+      resize?.disconnect();
+      clearTimeout(timer);
       osmdRef.current = null;
       try {
         osmd?.dispose();

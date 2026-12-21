@@ -23,6 +23,8 @@ export interface PieceSpec {
   time?: [number, number];
   rh: string;
   lh?: string;
+  /** Indexes of the bars (0 = the first one, a pickup included) that begin a new row, as on the printed sheet. */
+  rows?: number[];
 }
 
 export interface Piece {
@@ -153,7 +155,8 @@ export function buildPieceXml(spec: PieceSpec): string {
     .map((bar, i) => {
       const left = lh ? `<backup><duration>${bar.divisions}</duration></backup>${lh[i].xml}` : '';
       const attrs = i === 0 && pickup ? ' number="0" implicit="yes"' : ` number="${pickup ? i : i + 1}"`;
-      return `<measure${attrs}>${i === 0 ? first : ''}${bar.xml}${left}</measure>`;
+      const row = spec.rows?.includes(i) ? '<print new-system="yes"/>' : '';
+      return `<measure${attrs}>${row}${i === 0 ? first : ''}${bar.xml}${left}</measure>`;
     })
     .join('');
 
@@ -207,6 +210,7 @@ const SPECS: LevelSpec[] = [
         // (a simplified bass in bars 12-14 and 18-20); only the last chord is in full. In bars 4 and 8 the tenor holds a
         // C while the bass moves; it is written as C4 played again with each bass note. The repeats are written out.
         id: 'ingeri-mii',
+        rows: [4, 8, 12, 16], // where a new row starts, as on the printed sheet
         title: 'Îngeri mii în ceruri cântă',
         tempo: 96,
         fifths: -1,
@@ -233,6 +237,7 @@ const SPECS: LevelSpec[] = [
         // pickup of the next phrase) is written as one full measure. The left hand is read from the print; the bass bars
         // 13-15 (G F# E, F# half, G with four eighths) are the least sure.
         id: 'we-wish',
+        rows: [6, 13, 20], // where a new row starts, as on the printed sheet
         title: 'We Wish You a Merry Christmas',
         tempo: 96,
         fifths: 1,
@@ -254,6 +259,7 @@ const SPECS: LevelSpec[] = [
         // and has a repeat with a 1st and a 2nd ending: written out in full (the pickup of the repeat is the last eighth of
         // the 1st ending). The B flats are written out, as in the other pieces. Bass bars 2-4 and 6-8 are the least sure.
         id: 'god-rest',
+        rows: [5, 9, 11, 15, 19], // where a new row starts, as on the printed sheet
         title: 'God Rest You Merry, Gentlemen',
         tempo: 100,
         fifths: -1,
@@ -278,6 +284,7 @@ const SPECS: LevelSpec[] = [
         // "The First Noel" from a printed score (C major, 3/4), with a two-eighth pickup. The last bar is a half note,
         // which together with the pickup makes one bar; it is padded with a quarter rest. The bass bars 2-7 are the least sure.
         id: 'first-noel',
+        rows: [6, 11], // where a new row starts, as on the printed sheet
         title: 'The First Noel',
         tempo: 96,
         time: [3, 4],
@@ -296,6 +303,7 @@ const SPECS: LevelSpec[] = [
         // soprano and alto of bars 9-11 and 18-19 are read; bars 12-17 follow the printed shape (the same figure a step lower)
         // but are the least sure, and the left hand of bars 9-15 and 17 is a simple root + fifth under the harmony.
         id: 'cantati-toti',
+        rows: [8, 13], // where a new row starts, as on the printed sheet
         title: 'Cântați toți de bucurie',
         tempo: 84,
         fifths: 2,

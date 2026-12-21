@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, type PieceSpec } from './curriculum';
-import { removeNote, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
+import { removeNote, removeRest, restToNote, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
 import type { Edit } from './pieceEdits';
 
 const LENGTHS: { id: Length; label: string }[] = [
@@ -11,7 +11,7 @@ const LENGTHS: { id: Length; label: string }[] = [
   { id: 's', label: '16-ime' },
 ];
 
-export type Picked = ReturnType<typeof timedNotes>[number] & { hand: 'rh' | 'lh' };
+export type Picked = ReturnType<typeof timedNotes>[number] & { hand: 'rh' | 'lh'; rest?: boolean };
 
 interface Props {
   spec: PieceSpec;
@@ -45,8 +45,9 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
   }, []);
   const text = (note.hand === 'rh' ? spec.rh : spec.lh) ?? '';
   const token = text.split('|').join(' ').split(/\s+/).filter(Boolean)[tokenIndex()] ?? '';
-  const length = (/[whqes]/.exec(token.replace(/^[A-G][#b]?\d/, ''))?.[0] ?? 'q') as Length;
-  const dotted = new RegExp(`^[A-G][#b]?\\d${length}\\.`).test(token);
+  const value = token.replace(/^([A-G][#b]?\d|r)/, '');
+  const length = (/[whqes]/.exec(value)?.[0] ?? 'q') as Length;
+  const dotted = value.startsWith(`${length}.`);
 
   function tokenIndex() {
     const all = ((note.hand === 'rh' ? spec.rh : spec.lh) ?? '').split('|').map((b) => b.trim()).filter(Boolean);
@@ -73,12 +74,13 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
     <div ref={box} className="note-popup" role="dialog" aria-label="Modifică nota">
       <div className="practice-row">
         <b>
-          {note.name} · măsura {note.bar + 1} · mâna {note.hand === 'rh' ? 'dreaptă' : 'stângă'}
+          {note.rest ? 'Pauză' : note.name} · măsura {note.bar + 1} · mâna {note.hand === 'rh' ? 'dreaptă' : 'stângă'}
         </b>
         <button className="secondary" onClick={onClose}>
           Închide
         </button>
       </div>
+      {!note.rest && (
       <div className="practice-row">
         Degetul:
         {['1', '2', '3', '4', '5'].map((f) => (
@@ -96,6 +98,7 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
           ○ încercuiește nota
         </button>
       </div>
+      )}
       <div className="practice-row">
         Valoare:
         {LENGTHS.map((l) => (
@@ -107,22 +110,32 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
           cu punct
         </button>
       </div>
+      {note.rest ? (
+        <div className="practice-row">
+          <button className="chip" onClick={() => change((t) => restToNote(t, note, note.hand === 'rh' ? 'B4' : 'D3'))}>
+            pune notă aici
+          </button>
+          <button
+            className="chip"
+            onClick={() => {
+              change((t) => removeRest(t, note));
+            }}
+          >
+            scoate pauza
+          </button>
+        </div>
+      ) : (
       <div className="practice-row">
         Nota:
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, 1, spec.fifths ?? 0))}>▲ mai sus</button>
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, -1, spec.fifths ?? 0))}>▼ mai jos</button>
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, 12, spec.fifths ?? 0))}>octava ↑</button>
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, -12, spec.fifths ?? 0))}>octava ↓</button>
-        <button
-          className="chip"
-          onClick={() => {
-            change((t) => removeNote(t, note));
-            onClose();
-          }}
-        >
-          șterge nota
+        <button className="chip" onClick={() => change((t) => removeNote(t, note))}>
+          pune pauză în loc
         </button>
       </div>
+      )}
       {error && (
         <p className="msg error" role="alert">
           {error}
