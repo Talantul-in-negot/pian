@@ -49,3 +49,71 @@ describe('writing only a section', () => {
     expect(replaceBars('A4h | B4h', 2, 2, '')).toBe('A4h');
   });
 });
+
+describe('fingering on chosen notes', () => {
+  const text = 'C4q D4q | rq E4q+G4q';
+
+  it('lists the notes, chords note by note, without rests', async () => {
+    const { listNotes } = await import('./noteInput');
+    expect(listNotes(text).map((n) => [n.bar, n.token, n.note, n.name])).toEqual([
+      [0, 0, 0, 'C4'], [0, 1, 0, 'D4'], [1, 1, 0, 'E4'], [1, 1, 1, 'G4'],
+    ]);
+  });
+
+  it('writes, circles and removes the number of one note only', async () => {
+    const { listNotes, setFinger } = await import('./noteInput');
+    const one = setFinger(text, { bar: 1, token: 1, note: 1 }, '3', true);
+    expect(one).toBe('C4q D4q | rq E4q+G4q^3o');
+    expect(listNotes(one)[3]).toMatchObject({ finger: '3', circled: true });
+    expect(setFinger(one, { bar: 1, token: 1, note: 1 }, '5')).toBe('C4q D4q | rq E4q+G4q^5');
+    expect(setFinger(one, { bar: 1, token: 1, note: 1 }, null)).toBe(text);
+  });
+
+  it('is drawn: the built score carries the numbers, circled ones inside a circle', async () => {
+    const { buildPieceXml } = await import('./curriculum');
+    const xml = buildPieceXml({ id: 't', title: 'T', tempo: 60, rh: 'C4h^1 E4h^3o' });
+    expect(xml).toContain('<fingering>1</fingering>');
+    expect(xml).toContain('<fingering>③</fingering>');
+  });
+});
+
+describe('circling a note', () => {
+  it('marks and unmarks one note, keeps the finger, and reaches the score', async () => {
+    const { listNotes, setFinger, setMark } = await import('./noteInput');
+    const at = { bar: 0, token: 0, note: 1 };
+    const marked = setMark('C4h+E4h^3', at, true);
+    expect(marked).toBe('C4h+E4h^3!');
+    expect(listNotes(marked)[1]).toMatchObject({ name: 'E4', finger: '3', marked: true });
+    expect(setFinger(marked, at, '5')).toBe('C4h+E4h^5!');
+    expect(setMark(marked, at, false)).toBe('C4h+E4h^3');
+    const { buildPieceXml } = await import('./curriculum');
+    expect(buildPieceXml({ id: 't', title: 'T', tempo: 60, rh: 'C4h! E4h' })).toContain('<other-technical>circle</other-technical>');
+  });
+});
+
+describe('editing a note picked on the score', () => {
+  const at = { bar: 0, token: 0, note: 0 };
+
+  it('knows the beat of every note, across bars', async () => {
+    const { timedNotes } = await import('./noteInput');
+    expect(timedNotes('C4q rq | D4h | E4q+G4q rq').map((n) => [n.name, n.start])).toEqual([
+      ['C4', 0], ['D4', 2], ['E4', 4], ['G4', 4],
+    ]);
+  });
+
+  it('changes the length and keeps the bar full', async () => {
+    const { setLength } = await import('./noteInput');
+    expect(setLength('C4h^2! D4h', at, 'q', false)).toBe('C4q^2! rq D4h');
+    expect(setLength('C4q rq D4h', at, 'h', false)).toBe('C4h D4h');
+    expect(setLength('C4q+E4q rh', at, 'q', true)).toBe('C4q.+E4q. rq rq'.replace('rq rq', 'rq re'));
+    expect(() => setLength('C4q D4q', at, 'h', false)).toThrow(/Nu încape/);
+  });
+
+  it('moves a note up or down and removes it', async () => {
+    const { transposeNote, removeNote } = await import('./noteInput');
+    expect(transposeNote('C4q^1!+E4q D4q', at, 1)).toBe('C#4q^1!+E4q D4q');
+    expect(transposeNote('A4q', at, 1, -1)).toBe('Bb4q');
+    expect(removeNote('C4q.+E4q. D4q', { bar: 0, token: 0, note: 1 })).toBe('C4q. D4q');
+    expect(removeNote('C4q. D4q', at)).toBe('rq. D4q');
+  });
+});

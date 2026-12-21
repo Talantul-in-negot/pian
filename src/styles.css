@@ -109,3 +109,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .backdrop-caption { position: fixed; left: 12px; bottom: 10px; z-index: 5; margin: 0; max-width: min(70vw, 460px); pointer-events: none; font-size: 0.85rem; color: #1f2a1f; background: rgba(255, 255, 255, 0.88); border: 1px solid #cfe3c8; padding: 3px 10px; border-radius: 8px; animation: caption-in 3s ease-in-out; }
 @keyframes caption-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .backdrop-slide { transition: none; } .backdrop-caption { animation: none; } }
+.note-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow: auto; align-items: center; }
+.note-chips .chip { font: inherit; font-size: 0.85rem; cursor: pointer; padding: 4px 8px; border-radius: 8px; border: 1px solid #b8d3ae; background: #fff; }
+.note-chips .chip[aria-pressed='true'] { background: #4a8b3c; color: #fff; }
+.note-chips .bar-label { font-size: 0.75rem; color: #6a7b6a; margin: 0 3px 0 6px; }
+.note-chips sup { margin-left: 2px; font-weight: 700; }
+.note-chips sup.circled { display: inline-block; border: 1px solid currentColor; border-radius: 50%; min-width: 1.3em; text-align: center; }
+.note-chips .chip.marked { border: 2px solid #c0392b; }
+.score-canvas.editable svg { cursor: pointer; }
+.note-popup { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 20; width: min(680px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 10px 12px; background: #fff; border: 2px solid #4a8b3c; border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); }
+.note-popup .practice-row { margin: 6px 0; flex-wrap: wrap; align-items: center; gap: 6px; }
+.note-popup .chip { font: inherit; font-size: 0.9rem; cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 1px solid #b8d3ae; background: #fff; }
+.note-popup .chip[aria-pressed='true'] { background: #4a8b3c; color: #fff; }
+.note-popup .chip:disabled { opacity: 0.45; cursor: default; }

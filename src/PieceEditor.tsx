@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, type PieceSpec } from './curriculum';
-import { appendToken, bars, noteToken, removeLast, replaceBars, tidy, type Length } from './noteInput';
+import { appendToken, bars, noteToken, removeLast, listNotes, replaceBars, setFinger, setMark, tidy, type Length } from './noteInput';
 import { MAX_TEMPO, MIN_TEMPO, type Edit } from './pieceEdits';
 import type { MidiApi } from './useMidi';
 
@@ -41,6 +41,9 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
   const [from, setFrom] = useState('1');
   const [to, setTo] = useState('1');
   const [draft, setDraft] = useState('');
+  // fingering: the note picked on the chosen hand, and whether its number gets a circle
+  const [picked, setPicked] = useState<string | null>(null);
+  const [circle, setCircle] = useState(false);
   const live = useRef({ hand, length, dotted, spec, section });
   live.current = { hand, length, dotted, spec, section };
   const pending = useRef<{ notes: number[]; timer?: ReturnType<typeof setTimeout> }>({ notes: [] });
@@ -101,6 +104,26 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
     setDraft('');
     setError(null);
   }
+
+  const notes = listNotes(hand === 'rh' ? rh : lh);
+  const keyOf = (n: { bar: number; token: number; note: number }) => `${hand}:${n.bar}:${n.token}:${n.note}`;
+  const chosen = notes.find((n) => keyOf(n) === picked);
+
+  /** Change the picked note and show it on the score at once. */
+  function change(make: (text: string, at: NonNullable<typeof chosen>) => string) {
+    if (!chosen) return;
+    try {
+      const next = make(hand === 'rh' ? rh : lh, chosen);
+      const edit: Edit = { rh: tidy(hand === 'rh' ? next : rh), lh: tidy(hand === 'lh' ? next : lh) || undefined, tempo: Math.round(Number(tempo)) };
+      buildPieceXml({ ...spec, ...edit });
+      (hand === 'rh' ? setRh : setLh)(next);
+      setError(null);
+      onApply(edit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nota nu poate fi schimbată.');
+    }
+  }
+  const putFinger = (finger: string | null, circled = circle) => change((text, at) => setFinger(text, at, finger, circled));
 
   function apply() {
     const bpm = Math.round(Number(tempo));
@@ -204,6 +227,55 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
           </button>
           <button className="secondary" onClick={() => (section ? setDraft((t) => t.trimEnd() + ' |') : hand === 'rh' ? setRh((t) => t.trimEnd() + ' |') : setLh((t) => t.trimEnd() + ' |'))}>
             Închide măsura
+          </button>
+        </div>
+      </div>
+      <div className="note-input" role="group" aria-label="Degetație">
+        <p className="hint">
+          <b>Degetație:</b> alege mâna de mai sus, apasă pe nota dorită, apoi pe cifra ei. Cifra apare deasupra notei doar la
+          notele alese. „Încercuit” pune cifra în cerc, iar „Încercuiește nota” pune cercul în jurul notei.
+        </p>
+        <div className="note-chips">
+          {notes.map((n, i) => (
+            <span key={keyOf(n)}>
+              {(i === 0 || notes[i - 1].bar !== n.bar) && <span className="bar-label">m{n.bar + 1}</span>}
+              <button
+                type="button"
+                className={`chip${n.marked ? ' marked' : ''}`}
+                aria-pressed={picked === keyOf(n)}
+                onClick={() => {
+                  setPicked(keyOf(n));
+                  setCircle(n.circled);
+                }}
+              >
+                {n.name}
+                {n.finger && <sup className={n.circled ? 'circled' : ''}>{n.finger}</sup>}
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="practice-row">
+          {['1', '2', '3', '4', '5'].map((f) => (
+            <button key={f} className="secondary" disabled={!chosen} aria-pressed={chosen?.finger === f} onClick={() => putFinger(f)}>
+              {f}
+            </button>
+          ))}
+          <label>
+            <input
+              type="checkbox"
+              checked={circle}
+              onChange={(e) => {
+                setCircle(e.target.checked);
+                if (chosen?.finger) putFinger(chosen.finger, e.target.checked);
+              }}
+            />{' '}
+            încercuit
+          </label>
+          <button className="secondary" disabled={!chosen?.finger} onClick={() => putFinger(null)}>
+            Șterge cifra
+          </button>
+          <button className="secondary" disabled={!chosen} aria-pressed={!!chosen?.marked} onClick={() => change((text, at) => setMark(text, at, !at.marked))}>
+            {chosen?.marked ? 'Scoate cercul de pe notă' : 'Încercuiește nota'}
           </button>
         </div>
       </div>

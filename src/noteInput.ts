@@ -66,3 +66,167 @@ export function replaceBars(text: string, from: number, to: number, section: str
   const hi = Math.max(lo, Math.max(from, to));
   return [...all.slice(0, lo - 1), ...bars(section), ...all.slice(hi)].join(' | ');
 }
+
+/** One note of a hand's text, where it is, and the finger written on it. */
+export interface NoteRef {
+  /** 0-based bar, position of the note or chord in the bar, and note inside the chord. */
+  bar: number;
+  token: number;
+  note: number;
+  name: string;
+  finger: string | null;
+  circled: boolean;
+  /** A circle around the note itself. */
+  marked: boolean;
+}
+
+/** Every note of a hand's text (rests left out), bar by bar. */
+export function listNotes(text: string): NoteRef[] {
+  return bars(text).flatMap((b, bar) =>
+    b.split(/\s+/).flatMap((tok, token) =>
+      tok.startsWith('r')
+        ? []
+        : tok.split('+').map((part, note) => {
+            const f = /\^([1-5])(o?)!?$/.exec(part);
+            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!') };
+          }),
+    ),
+  );
+}
+
+/** Put (or, with `finger` null, take away) the finger number of one note; the rest of the text stays. */
+export function setFinger(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'>, finger: string | null, circled = false): string {
+  return bars(text)
+    .map((b, bar) =>
+      bar !== at.bar
+        ? b
+        : b
+            .split(/\s+/)
+            .map((tok, token) =>
+              token !== at.token
+                ? tok
+                : tok
+                    .split('+')
+                    .map((part, note) => {
+                      if (note !== at.note) return part;
+                      const mark = part.endsWith('!') ? '!' : '';
+                      const plain = part.replace(/(\^[1-5]o?)?!?$/, '');
+                      return (finger ? `${plain}^${finger}${circled ? 'o' : ''}` : plain) + mark;
+                    })
+                    .join('+'),
+            )
+            .join(' '),
+    )
+    .join(' | ');
+}
+
+/** Circle one note, or take its circle away. */
+export function setMark(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'>, on: boolean): string {
+  return bars(text)
+    .map((b, bar) =>
+      bar !== at.bar
+        ? b
+        : b
+            .split(/\s+/)
+            .map((tok, token) =>
+              token !== at.token
+                ? tok
+                : tok
+                    .split('+')
+                    .map((part, note) => (note === at.note ? part.replace(/!$/, '') + (on ? '!' : '') : part))
+                    .join('+'),
+            )
+            .join(' '),
+    )
+    .join(' | ');
+}
+
+/** Where a note is in a hand's text. */
+export type At = Pick<NoteRef, 'bar' | 'token' | 'note'>;
+
+const tokensOf = (text: string) => bars(text).map((b) => b.split(/\s+/));
+const join = (all: string[][]) => all.map((b) => b.join(' ')).join(' | ');
+
+/** Every note with the beat it starts on, counted from the start of the piece. */
+export function timedNotes(text: string): (NoteRef & { start: number })[] {
+  const starts: number[][] = [];
+  let beat = 0;
+  for (const bar of tokensOf(text)) {
+    starts.push(
+      bar.map((token) => {
+        const at = beat;
+        beat += tokenBeats(token);
+        return at;
+      }),
+    );
+  }
+  return listNotes(text).map((n) => ({ ...n, start: starts[n.bar][n.token] }));
+}
+
+/** Rests that add up to `beats`. */
+function rests(beats: number): string[] {
+  const out: string[] = [];
+  let left = beats;
+  for (const [length, size] of [['w', 4], ['h', 2], ['q', 1], ['e', 0.5], ['s', 0.25]] as const) {
+    while (left >= size - 1e-9) {
+      out.push(`r${length}`);
+      left -= size;
+    }
+  }
+  return out;
+}
+
+/**
+ * Give a note (with its whole chord) another length, keeping the bar's total: a shorter note is followed by a rest; a
+ * longer one takes its room from the rests right after it, and throws when there are not enough of them.
+ */
+export function setLength(text: string, at: At, length: Length, dotted: boolean): string {
+  const all = tokensOf(text);
+  const bar = all[at.bar];
+  const changed = bar[at.token]
+    .split('+')
+    .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, `${length}${dotted ? '.' : ''}`))
+    .join('+');
+  let diff = tokenBeats(bar[at.token]) - tokenBeats(changed);
+  let next = at.token + 1;
+  while (diff < -1e-9 && next < bar.length && bar[next].startsWith('r')) diff += tokenBeats(bar[next++]);
+  if (diff < -1e-9) {
+    throw new Error('Nu încape în măsură. Șterge mai întâi nota de după (devine pauză), apoi mărește-o pe aceasta.');
+  }
+  bar.splice(at.token, next - at.token, changed, ...rests(diff));
+  return join(all);
+}
+
+/** Move one note up or down by half steps; finger and circle stay. */
+export function transposeNote(text: string, at: At, steps: number, fifths = 0): string {
+  const all = tokensOf(text);
+  const parts = all[at.bar][at.token].split('+');
+  const m = /^([A-G])([#b]?)(\d)(.*)$/.exec(parts[at.note]);
+  if (!m) return text;
+  const midi = 12 * (Number(m[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C']! + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+  const next = midi + steps;
+  if (next < 21 || next > 108) return text; // off the piano
+  parts[at.note] = `${spell(next, fifths)}${m[4]}`;
+  all[at.bar][at.token] = parts.join('+');
+  return join(all);
+}
+
+/** Take a note away: out of its chord, or, when it is alone, a rest of the same length takes its place. */
+export function removeNote(text: string, at: At): string {
+  const all = tokensOf(text);
+  const parts = all[at.bar][at.token].split('+');
+  if (parts.length > 1) {
+    parts.splice(at.note, 1);
+    all[at.bar][at.token] = parts.join('+');
+  } else {
+    const len = /[whqes]\.?/.exec(parts[0].replace(/^[A-G][#b]?\d/, ''))![0];
+    all[at.bar][at.token] = `r${len}`;
+  }
+  return join(all);
+}
+
+/** The MIDI number of a note name as written in the notation ("C4" = 60). */
+export function midiOfName(name: string): number {
+  const m = /^([A-G])([#b]?)(\d)/.exec(name)!;
+  return 12 * (Number(m[3]) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C']! + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+}

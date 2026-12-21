@@ -45,11 +45,14 @@ export interface Level {
 const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
 const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
 const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
-const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)$/;
+/** A note, optionally with the finger (1-5) to play it with after "^" (and "o" to circle the number), and "!" to circle the note: C4q^1, C4q^3o, C4q!. */
+const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5])(o?))?(!?)$/;
+/** The finger numbers inside a circle. */
+const CIRCLED = ['①', '②', '③', '④', '⑤'];
 const REST_RE = /^r([whqes])(\.?)$/;
 
 interface Parsed {
-  pitches: { step: string; alter: number; octave: number }[]; // empty = rest
+  pitches: { step: string; alter: number; octave: number; finger?: string; circled?: boolean }[]; // empty = rest
   length: number; // in divisions
   type: string;
   dot: boolean;
@@ -84,7 +87,7 @@ function parseToken(token: string): Parsed {
     length = value;
     type = TYPE[len];
     dot = !!dotted;
-    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]) });
+    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? CIRCLED[Number(note[6]) - 1] : note[6]), circled: !!note[8] });
   }
   return { pitches, length, type, dot };
 }
@@ -96,7 +99,9 @@ function noteXml(p: Parsed, staff: number | null): string {
   return p.pitches
     .map((n, i) => {
       const alter = n.alter ? `<alter>${n.alter}</alter>` : '';
-      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${tail}</note>`;
+      const marks = (n.finger ? `<fingering>${n.finger}</fingering>` : '') + (n.circled ? '<other-technical>circle</other-technical>' : '');
+      const finger = marks ? `<notations><technical>${marks}</technical></notations>` : '';
+      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${tail}${finger}</note>`;
     })
     .join('');
 }

@@ -16,6 +16,8 @@ export interface ScoreNote {
   staff: number;
   /** Measure number as printed on the score (the measure's number attribute, or its position). */
   measure: number;
+  /** The learner circled this note. */
+  circled?: boolean;
 }
 
 export interface Score {
@@ -172,6 +174,7 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
               if (!ties.has('start')) openTies.delete(key);
             } else {
               const note: ScoreNote = { midi, start: absStart, duration, part: partIndex, staff, measure: measureNo };
+              if (Array.from(el.getElementsByTagName('other-technical')).some((t) => t.textContent === 'circle')) note.circled = true;
               notes.push(note);
               if (ties.has('start')) openTies.set(key, note);
             }

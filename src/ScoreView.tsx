@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { addNoteNames } from './scoreNames';
+import { circleNotes, noteHeads, type NoteHit } from './circles';
+import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
 
@@ -8,15 +10,56 @@ interface Props {
   xml: string;
   /** Quarter-note beat to mark with the cursor; null or undefined hides the cursor. */
   highlightBeat?: number | null;
+  /** Called with the note whose head is clicked (the nearest one); without it the score is only shown. */
+  onPick?: (hit: NoteHit | null) => void;
+  /** The note being edited, marked on the score. */
+  selected?: NoteHit | null;
 }
 
 /** Draws a MusicXML score. The renderer is large, so it loads only when a score is opened. */
-export function ScoreView({ xml, highlightBeat }: Props) {
+export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [showNames, setShowNames] = useState(false);
   const shownXml = useMemo(() => (showNames ? addNoteNames(xml) : xml), [xml, showNames]);
+  const circled = useMemo(() => {
+    try {
+      return parseMusicXml(xml).notes.filter((n) => n.circled);
+    } catch {
+      return [];
+    }
+  }, [xml]);
+
+  // draw the circles after the score, and again whenever the renderer redraws it (a resize does)
+  useEffect(() => {
+    const el = container.current;
+    const osmd = osmdRef.current;
+    if (!el || !osmd || state !== 'ready' || (circled.length === 0 && !selected)) return;
+    el.querySelectorAll('.note-selected').forEach((n) => n.remove()); // the picked note may have changed
+    const draw = () => circleNotes(el, osmd, circled, selected);
+    draw();
+    const watch = new MutationObserver(draw);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [state, circled, selected]);
+
+  /** The note head nearest to a click, within a finger's width. */
+  function pick(e: React.MouseEvent) {
+    const osmd = osmdRef.current;
+    if (!onPick || !osmd || state !== 'ready') return;
+    let best: NoteHit | null = null;
+    let distance = 24;
+    for (const head of noteHeads(osmd)) {
+      const r = head.el.getBoundingClientRect();
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d < distance) {
+        distance = d;
+        best = { beat: head.beat, staff: head.staff, midi: head.midi };
+      }
+    }
+    onPick(best); // null: a click away from any note
+  }
 
   useEffect(() => {
     const el = container.current;
@@ -29,7 +72,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       try {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
-        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true });
+        osmd = new OpenSheetMusicDisplay(el, { autoResize: true, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above' });
         await osmd.load(shownXml);
         if (cancelled) return;
         osmd.render();
@@ -86,7 +129,7 @@ export function ScoreView({ xml, highlightBeat }: Props) {
       </label>
       {state === 'loading' && <p className="msg">Se desenează partitura…</p>}
       {state === 'error' && <p className="msg error">Nu am putut desena partitura. Notele au fost totuși citite.</p>}
-      <div ref={container} className="score-canvas" />
+      <div ref={container} className={`score-canvas${onPick ? ' editable' : ''}`} onClick={pick} />
     </div>
   );
 }

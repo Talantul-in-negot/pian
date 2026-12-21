@@ -2,6 +2,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { LEVELS, PATH, pieceById, type Piece } from './curriculum';
 import { PieceEditor } from './PieceEditor';
 import { loadEdits, saveEdits, withEdit, type Edit, type Edits } from './pieceEdits';
+import { NotePopup, type Picked } from './NotePopup';
+import { midiOfName, timedNotes } from './noteInput';
+import type { NoteHit } from './circles';
 import { PieceHistory } from './PieceHistory';
 import { PracticeArea } from './PracticeArea';
 import {
@@ -52,7 +55,28 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
   const earned = PATH.reduce((s, p) => s + starsOf(progress, p.id), 0);
   const resume = nextPiece(progress, PATH);
 
+  // the note clicked on the score, by its place in the hand's text (so it stays picked while it is being changed)
+  const [at, setAt] = useState<{ hand: 'rh' | 'lh'; bar: number; token: number; note: number } | null>(null);
+  const picked = useMemo<Picked | null>(() => {
+    if (!at) return null;
+    const found = timedNotes((at.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '').find((n) => n.bar === at.bar && n.token === at.token && n.note === at.note);
+    return found ? { ...found, hand: at.hand } : null;
+  }, [at, piece]);
+  const selected = useMemo<NoteHit | null>(
+    () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: midiOfName(picked.name) } : null),
+    [picked],
+  );
+  const pickNote = (hit: NoteHit | null) => {
+    if (!hit) return setAt(null);
+    const hand = hit.staff === 2 ? 'lh' : 'rh';
+    const found = timedNotes((hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '').find(
+      (n) => Math.abs(n.start - hit.beat) < 1e-3 && midiOfName(n.name) === hit.midi,
+    );
+    setAt(found ? { hand, bar: found.bar, token: found.token, note: found.note } : null);
+  };
+
   const select = (id: string) => {
+    setAt(null);
     setSelectedId(id);
     setBeat(null);
     setOutcome(null);
@@ -177,7 +201,9 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
           </p>
         )}
         {saveFailed && <p className="msg error">Progresul sau modificările nu s-au putut salva în browser (spațiu plin sau mod privat).</p>}
-        <ScoreView xml={piece.xml} highlightBeat={beat} />
+        <p className="hint">Apasă pe o notă din partitură ca să-i pui degetația, să-i schimbi valoarea sau nota, ori s-o încercuiești.</p>
+        <ScoreView xml={piece.xml} highlightBeat={beat} onPick={pickNote} selected={selected} />
+        {picked && <NotePopup key={`${piece.id}:${at!.hand}`} spec={piece.spec} note={picked} onApply={changeEdit} onClose={() => setAt(null)} />}
       </section>
     </>
   );

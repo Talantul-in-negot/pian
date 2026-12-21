@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react';
+import { buildPieceXml, type PieceSpec } from './curriculum';
+import { removeNote, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
+import type { Edit } from './pieceEdits';
+
+const LENGTHS: { id: Length; label: string }[] = [
+  { id: 'w', label: 'întreagă' },
+  { id: 'h', label: 'doime' },
+  { id: 'q', label: 'pătrime' },
+  { id: 'e', label: 'optime' },
+  { id: 's', label: '16-ime' },
+];
+
+export type Picked = ReturnType<typeof timedNotes>[number] & { hand: 'rh' | 'lh' };
+
+interface Props {
+  spec: PieceSpec;
+  note: Picked;
+  onApply: (edit: Edit) => void;
+  onClose: () => void;
+}
+
+/** The note clicked on the score: its finger, length, pitch and circle, each shown on the score as soon as it is chosen. */
+export function NotePopup({ spec, note, onApply, onClose }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  // a click anywhere else on the page, or Escape, closes the panel; clicks on the score are handled by the score itself
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Element;
+      if (!box.current?.contains(target) && !target.closest?.('.score-canvas')) close.current();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  const text = (note.hand === 'rh' ? spec.rh : spec.lh) ?? '';
+  const token = text.split('|').join(' ').split(/\s+/).filter(Boolean)[tokenIndex()] ?? '';
+  const length = (/[whqes]/.exec(token.replace(/^[A-G][#b]?\d/, ''))?.[0] ?? 'q') as Length;
+  const dotted = new RegExp(`^[A-G][#b]?\\d${length}\\.`).test(token);
+
+  function tokenIndex() {
+    const all = ((note.hand === 'rh' ? spec.rh : spec.lh) ?? '').split('|').map((b) => b.trim()).filter(Boolean);
+    return all.slice(0, note.bar).reduce((n, b) => n + b.split(/\s+/).length, 0) + note.token;
+  }
+
+  function change(make: (t: string) => string) {
+    try {
+      const next = make(text);
+      const edit: Edit = {
+        rh: note.hand === 'rh' ? next : spec.rh,
+        lh: note.hand === 'lh' ? next : spec.lh,
+        tempo: spec.tempo,
+      };
+      buildPieceXml({ ...spec, ...edit }); // throws, with the measure, if a bar does not add up
+      setError(null);
+      onApply(edit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nota nu poate fi schimbată.');
+    }
+  }
+
+  return (
+    <div ref={box} className="note-popup" role="dialog" aria-label="Modifică nota">
+      <div className="practice-row">
+        <b>
+          {note.name} · măsura {note.bar + 1} · mâna {note.hand === 'rh' ? 'dreaptă' : 'stângă'}
+        </b>
+        <button className="secondary" onClick={onClose}>
+          Închide
+        </button>
+      </div>
+      <div className="practice-row">
+        Degetul:
+        {['1', '2', '3', '4', '5'].map((f) => (
+          <button key={f} className="chip" aria-pressed={note.finger === f} onClick={() => change((t) => setFinger(t, note, f, note.circled))}>
+            {f}
+          </button>
+        ))}
+        <button className="chip" disabled={!note.finger} aria-pressed={note.circled} onClick={() => change((t) => setFinger(t, note, note.finger, !note.circled))}>
+          ○ cifra
+        </button>
+        <button className="chip" disabled={!note.finger} onClick={() => change((t) => setFinger(t, note, null))}>
+          șterge cifra
+        </button>
+        <button className="chip" aria-pressed={note.marked} onClick={() => change((t) => setMark(t, note, !note.marked))}>
+          ○ încercuiește nota
+        </button>
+      </div>
+      <div className="practice-row">
+        Valoare:
+        {LENGTHS.map((l) => (
+          <button key={l.id} className="chip" aria-pressed={length === l.id} onClick={() => change((t) => setLength(t, note, l.id, false))}>
+            {l.label}
+          </button>
+        ))}
+        <button className="chip" aria-pressed={dotted} onClick={() => change((t) => setLength(t, note, length, !dotted))}>
+          cu punct
+        </button>
+      </div>
+      <div className="practice-row">
+        Nota:
+        <button className="chip" onClick={() => change((t) => transposeNote(t, note, 1, spec.fifths ?? 0))}>▲ mai sus</button>
+        <button className="chip" onClick={() => change((t) => transposeNote(t, note, -1, spec.fifths ?? 0))}>▼ mai jos</button>
+        <button className="chip" onClick={() => change((t) => transposeNote(t, note, 12, spec.fifths ?? 0))}>octava ↑</button>
+        <button className="chip" onClick={() => change((t) => transposeNote(t, note, -12, spec.fifths ?? 0))}>octava ↓</button>
+        <button
+          className="chip"
+          onClick={() => {
+            change((t) => removeNote(t, note));
+            onClose();
+          }}
+        >
+          șterge nota
+        </button>
+      </div>
+      {error && (
+        <p className="msg error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
