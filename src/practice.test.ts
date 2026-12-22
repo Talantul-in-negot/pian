@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSteps, newRun, pressNote, summarize, type Run, type Step } from './practice';
+import { buildSteps, newRun, pressNote, summarize, type Run, type Step, settle } from './practice';
 import type { ScoreNote } from './score';
 
 const n = (midi: number, start: number, staff = 1, measure = 1): ScoreNote => ({
@@ -118,11 +118,12 @@ describe('moving on after a mistake', () => {
 
   it('writes the mistake down and goes on to the next step', () => {
     let run = newRun(steps);
-    ({ run } = pressNote(run, steps, 61, true)); // wrong at step 1: moves on
-    expect(run.index).toBe(1);
+    ({ run } = pressNote(run, steps, 61, true, 0)); // wrong at step 1: moves on once the strike is over
     expect(run.wrong[0]).toEqual([61]);
-    ({ run } = pressNote(run, steps, 62, true));
-    const { run: end, outcome } = pressNote(run, steps, 64, true);
+    run = settle(run);
+    expect(run.index).toBe(1);
+    ({ run } = pressNote(run, steps, 62, true, 1000));
+    const { run: end, outcome } = pressNote(run, steps, 64, true, 1005);
     expect(outcome).toBe('finished');
     const s = summarize(end, steps);
     expect(s).toMatchObject({ finished: true, cleanSteps: 2, wrongNotes: 1, problemMeasures: [1], percent: 67 });
@@ -136,13 +137,13 @@ describe('moving on after a mistake', () => {
 
   it('does not count a fix of the step just missed as a second mistake', () => {
     let run = newRun(steps);
-    ({ run } = pressNote(run, steps, 61, true)); // wrong at step 1, moves on to step 2
-    const fix = pressNote(run, steps, 60, true); // the note of step 1, played late
+    ({ run } = pressNote(run, steps, 61, true, 0)); // wrong at step 1, moves on to step 2
+    const fix = pressNote(settle(run), steps, 60, true, 500); // the note of step 1, played late
     expect(fix.outcome).toBe('corrected');
     expect(fix.run.index).toBe(1);
     expect(fix.run.wrong.flat()).toEqual([61]);
     // after a right note at the current step, an old note is a mistake again
-    ({ run } = pressNote(fix.run, steps, 62, true));
-    expect(pressNote(run, steps, 60, true).outcome).toBe('wrong');
+    ({ run } = pressNote(fix.run, steps, 62, true, 1000));
+    expect(pressNote(run, steps, 60, true, 1500).outcome).toBe('wrong');
   });
 });

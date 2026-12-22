@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildPieceXml, type PieceSpec } from './curriculum';
-import { appendToken, bars, changeKey, noteToken, removeLast, listNotes, replaceBars, setFinger, setMark, tidy, type Length } from './noteInput';
+import { buildPieceXml, firstBarNumber, type PieceSpec } from './curriculum';
+import { appendToken, bars, noteToken, removeLast, listNotes, rekey, replaceBars, setFinger, setMark, tidy, type Length } from './noteInput';
 import { MAX_TEMPO, MIN_TEMPO, type Edit } from './pieceEdits';
 import type { MidiApi } from './useMidi';
 
@@ -8,6 +8,10 @@ interface Props {
   /** The piece as it is now (with any earlier edit). */
   spec: PieceSpec;
   edited: boolean;
+  /** The piece as it came with the app, before any edit. */
+  original: PieceSpec;
+  /** Tells whether something is written here and not applied yet. */
+  onUnsaved: (unsaved: boolean) => void;
   onApply: (edit: Edit) => void;
   onReset: () => void;
   midi: MidiApi;
@@ -25,7 +29,7 @@ const LENGTHS: { id: Length; label: string }[] = [
 const CHORD_MS = 140;
 
 /** Lets the learner change a piece's notes and tempo, in the same notation the pieces are written in. */
-export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
+export function PieceEditor({ spec, edited, original, onUnsaved, onApply, onReset, midi }: Props) {
   const [open, setOpen] = useState(false);
   const [rh, setRh] = useState(spec.rh);
   const [lh, setLh] = useState(spec.lh ?? '');
@@ -88,19 +92,35 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
     setError(null);
   }, [spec.rh, spec.lh, spec.tempo]);
 
+  const unsaved = tidy(rh) !== tidy(spec.rh) || tidy(lh) !== tidy(spec.lh ?? '') || Number(tempo) !== spec.tempo;
+  useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
+
+  /** Put the boxes back to what the score shows. */
+  function discard() {
+    setRh(spec.rh);
+    setLh(spec.lh ?? '');
+    setTempo(String(spec.tempo));
+    setError(null);
+  }
+
+  // bars are numbered as on the score: a pickup bar is 0
+  const first = firstBarNumber(spec.rh, spec.time);
+
   function putSection() {
     const a = Math.round(Number(from));
     const b = Math.round(Number(to));
-    if (!(a >= 1) || !(b >= a)) {
-      setError('Alege măsurile: „de la” trebuie să fie cel puțin 1, iar „până la” nu mai mic decât „de la”.');
+    if (!(a >= first) || !(b >= a)) {
+      setError(`Alege măsurile: „de la” trebuie să fie cel puțin ${first}, iar „până la” nu mai mic decât „de la”.`);
       return;
     }
     const mine = hand === 'rh' ? rh : lh;
-    if (a > bars(mine).length + 1) {
-      setError(`Mâna are ${bars(mine).length} măsuri; secțiunea poate începe cel mult la măsura ${bars(mine).length + 1}.`);
+    const offset = 1 - first; // the printed number, as a position counted from 1
+    if (a + offset > bars(mine).length + 1) {
+      const lastBar = bars(mine).length - offset;
+      setError(`Mâna are măsuri până la ${lastBar}; secțiunea poate începe cel mult la măsura ${lastBar + 1}.`);
       return;
     }
-    (hand === 'rh' ? setRh : setLh)(replaceBars(mine, a, b, draft));
+    (hand === 'rh' ? setRh : setLh)(replaceBars(mine, a + offset, b + offset, draft));
     setDraft('');
     setError(null);
   }
@@ -114,7 +134,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
     if (!chosen) return;
     try {
       const next = make(hand === 'rh' ? rh : lh, chosen);
-      const edit: Edit = { rh: tidy(hand === 'rh' ? next : rh), lh: tidy(hand === 'lh' ? next : lh) || undefined, tempo: Math.round(Number(tempo)) };
+      const edit: Edit = { rh: tidy(hand === 'rh' ? next : rh), lh: tidy(hand === 'lh' ? next : lh), tempo: Math.round(Number(tempo)) };
       buildPieceXml({ ...spec, ...edit });
       (hand === 'rh' ? setRh : setLh)(next);
       setError(null);
@@ -131,9 +151,9 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
   /** One sharp more (+1) or one sharp less / one flat more (-1), shown on the score at once. */
   function moveKey(step: number) {
     const to = fifths + step;
-    const nextRh = changeKey(rh, fifths, to);
-    const nextLh = changeKey(lh, fifths, to);
-    const edit: Edit = { rh: tidy(nextRh), lh: tidy(nextLh) || undefined, tempo: Math.round(Number(tempo)), fifths: to };
+    const nextRh = rekey(rh, fifths, to, original.rh, original.fifths ?? 0);
+    const nextLh = rekey(lh, fifths, to, original.lh ?? '', original.fifths ?? 0);
+    const edit: Edit = { rh: tidy(nextRh), lh: tidy(nextLh), tempo: Math.round(Number(tempo)), fifths: to };
     try {
       buildPieceXml({ ...spec, ...edit });
     } catch (e) {
@@ -152,7 +172,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
       setError(`Tempoul trebuie să fie între ${MIN_TEMPO} și ${MAX_TEMPO}.`);
       return;
     }
-    const edit: Edit = { rh: tidy(rh), lh: tidy(lh) || undefined, tempo: bpm };
+    const edit: Edit = { rh: tidy(rh), lh: tidy(lh), tempo: bpm };
     try {
       buildPieceXml({ ...spec, ...edit }); // throws, with the measure, if a bar does not add up
     } catch (e) {
@@ -217,10 +237,10 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
           {section && (
             <>
               <label>
-                măsurile de la <input type="number" min={1} value={from} onChange={(e) => setFrom(e.target.value)} />
+                măsurile de la <input type="number" min={first} value={from} onChange={(e) => setFrom(e.target.value)} />
               </label>
               <label>
-                până la <input type="number" min={1} value={to} onChange={(e) => setTo(e.target.value)} />
+                până la <input type="number" min={first} value={to} onChange={(e) => setTo(e.target.value)} />
               </label>
             </>
           )}
@@ -281,7 +301,7 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
         <div className="note-chips">
           {notes.map((n, i) => (
             <span key={keyOf(n)}>
-              {(i === 0 || notes[i - 1].bar !== n.bar) && <span className="bar-label">m{n.bar + 1}</span>}
+              {(i === 0 || notes[i - 1].bar !== n.bar) && <span className="bar-label">m{n.bar + first}</span>}
               <button
                 type="button"
                 className={`chip${n.marked ? ' marked' : ''}`}
@@ -338,6 +358,11 @@ export function PieceEditor({ spec, edited, onApply, onReset, midi }: Props) {
         <button className="primary" onClick={apply}>
           Aplică
         </button>
+        {unsaved && (
+          <button className="secondary" onClick={discard}>
+            Renunță la ce n-am aplicat
+          </button>
+        )}
         {edited && (
           <button className="secondary" onClick={onReset}>
             Înapoi la original

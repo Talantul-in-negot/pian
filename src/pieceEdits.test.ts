@@ -33,3 +33,14 @@ describe('piece edits', () => {
     expect(loadEdits(s)).toEqual({});
   });
 });
+
+describe('a left hand taken away', () => {
+  it('stays away after a reload', () => {
+    const s = memory();
+    const piece = pieceById('ingeri-mii')!;
+    saveEdits({ [piece.id]: { rh: 'C4w | D4w', lh: '', tempo: 60 } }, s);
+    const loaded = withEdit(piece, loadEdits(s)[piece.id]);
+    expect(loaded.spec.rh).toBe('C4w | D4w');
+    expect(loaded.spec.lh).toBe('');
+  });
+});

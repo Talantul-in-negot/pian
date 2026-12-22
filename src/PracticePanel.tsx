@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { noteName } from './midi';
 import { isConnected, PracticeNotices } from './PracticeNotices';
-import { buildSteps, newRun, pressNote, summarize, type Hand, type Outcome, type Run, type Step } from './practice';
+import { buildSteps, newRun, pressNote, settle, STRIKE_MS, summarize, type Hand, type Outcome, type Run, type Step } from './practice';
 import type { Result } from './progress';
 import type { Score } from './score';
 import type { MidiApi } from './useMidi';
@@ -13,11 +13,14 @@ interface Feedback {
 
 const names = (notes: number[]) => notes.map(noteName).join(' + ');
 
-function describe(outcome: Outcome, played: number, before: Run, steps: Step[], moveOn: boolean): Feedback | null {
-  const left = steps[before.index]?.notes.filter((n) => !before.pressed.includes(n) && n !== played) ?? [];
+/** `pressed` are the keys already right at the step the note was judged at. */
+function describe(outcome: Outcome, played: number, pressed: number[], step: Step | undefined, moveOn: boolean): Feedback | null {
+  const left = step?.notes.filter((n) => !pressed.includes(n) && n !== played) ?? [];
   switch (outcome) {
+    case 'extra':
+      return { kind: 'wrong', text: `${noteName(played)} e în plus. Am notat greșeala; mergi mai departe.` };
     case 'wrong': {
-      const need = steps[before.index].notes.filter((n) => !before.pressed.includes(n));
+      const need = step?.notes.filter((n) => !pressed.includes(n)) ?? [];
       return {
         kind: 'wrong',
         text: moveOn
@@ -59,8 +62,13 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
   // The MIDI handler reads this, not React state: two notes of a chord can arrive before React re-renders.
   const latest = useRef({ run, active, steps, moveOn });
   latest.current = { run, active, steps, moveOn };
+  // after a mistake the piece goes on once the strike is over, even if no other key follows
+  const closing = useRef<number>();
+  const cancelClosing = () => window.clearTimeout(closing.current);
+  useEffect(() => cancelClosing, []);
 
   useEffect(() => {
+    cancelClosing();
     const fresh = newRun(steps);
     latest.current = { ...latest.current, run: fresh, active: false, steps };
     setRun(fresh);
@@ -70,14 +78,22 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
 
   useEffect(
     () =>
-      midi.subscribe((ev) => {
+      midi.subscribe((ev, time) => {
         const cur = latest.current;
         if (!cur.active || ev.type !== 'noteOn') return;
-        const { run: next, outcome } = pressNote(cur.run, cur.steps, ev.note, cur.moveOn);
+        const { run: next, outcome, step } = pressNote(cur.run, cur.steps, ev.note, cur.moveOn, time);
         latest.current = { ...cur, run: next };
         setRun(next);
-        const fb = describe(outcome, ev.note, cur.run, cur.steps, cur.moveOn);
+        const fb = describe(outcome, ev.note, step === cur.run.index ? cur.run.pressed : [], cur.steps[step], cur.moveOn);
         if (fb) setFeedback(fb);
+        cancelClosing();
+        if (!next.slipped) return;
+        closing.current = window.setTimeout(() => {
+          const done = settle(latest.current.run);
+          latest.current = { ...latest.current, run: done };
+          setRun(done);
+          setFeedback({ kind: 'wrong', text: 'Am notat greșeala; mergi mai departe.' });
+        }, STRIKE_MS);
       }),
     [midi.subscribe], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -88,6 +104,7 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
   useEffect(() => () => onBeat(null), [onBeat]);
 
   function start() {
+    cancelClosing();
     const fresh = newRun(steps);
     latest.current = { ...latest.current, run: fresh, active: true, steps };
     setRun(fresh);
@@ -95,6 +112,7 @@ export function PracticePanel({ score, midi, onBeat, onResult }: Props) {
     setFeedback(null);
   }
   function stop() {
+    cancelClosing();
     latest.current = { ...latest.current, active: false };
     setActive(false);
   }

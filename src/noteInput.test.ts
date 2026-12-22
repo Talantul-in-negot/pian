@@ -140,3 +140,34 @@ describe('key signature', () => {
     expect(changeKey('F4q B4q', 0, 7)).toBe('F#4q B#4q');
   });
 });
+
+describe('moving the key signature and back', () => {
+  it('gives every piece back as it was, one and two signs away', async () => {
+    const { rekey } = await import('./noteInput');
+    const { PATH } = await import('./curriculum');
+    for (const piece of PATH) {
+      const from = piece.spec.fifths ?? 0;
+      for (const text of [piece.spec.rh, piece.spec.lh!]) {
+        for (const step of [1, -1, 2, -2]) {
+          const away = rekey(text, from, from + step, text, from);
+          expect(rekey(away, from + step, from, text, from), `${piece.id} ${step}`).toBe(text);
+        }
+      }
+    }
+  });
+
+  it('keeps fingering and lengths changed in between', async () => {
+    const { rekey } = await import('./noteInput');
+    expect(rekey('C#4h^1! D4h', 2, 1, 'C#4w', 1)).toBe('C#4h^1! D4h'.replace('C#4', 'C4')); // a changed bar just follows
+    const up = rekey('C#4q F#4q', 1, 2, 'C#4q F#4q', 1);
+    expect(rekey(up.replace('F#4q', 'F#4h^2'), 2, 1, 'C#4q F#4q', 1)).toBe('C#4q F#4h^2');
+  });
+});
+
+describe('the number of the first bar', () => {
+  it('is 0 for a pickup', async () => {
+    const { firstBarNumber } = await import('./curriculum');
+    expect(firstBarNumber('C4q | D4h.', [3, 4])).toBe(0);
+    expect(firstBarNumber('C4h. | D4h.', [3, 4])).toBe(1);
+  });
+});

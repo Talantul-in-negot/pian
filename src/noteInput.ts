@@ -303,3 +303,23 @@ export function changeKey(text: string, from: number, to: number): string {
     return `${letter}${next === 1 ? '#' : next === -1 ? 'b' : ''}`;
   });
 }
+
+const PITCH = /[A-G][#b]?(?=\d)/g;
+
+/**
+ * changeKey that can be undone. A new signature may cover a note that had its own sharp or flat, so going back would
+ * not know it was its own. A bar whose pitches are still the ones the piece was written with (`written`, in the
+ * signature `writtenFifths`) is therefore worked out from that writing; fingering, circles and lengths stay.
+ */
+export function rekey(text: string, from: number, to: number, written: string, writtenFifths: number): string {
+  const source = bars(written);
+  return bars(text)
+    .map((bar, i) => {
+      const pitches = (fifths: number) => changeKey(source[i] ?? '', writtenFifths, fifths).match(PITCH) ?? [];
+      if (pitches(from).join() !== (bar.match(PITCH) ?? []).join()) return changeKey(bar, from, to);
+      const next = pitches(to);
+      let k = 0;
+      return bar.replace(PITCH, () => next[k++]);
+    })
+    .join(' | ');
+}

@@ -148,7 +148,7 @@ export function ScoresPage({ midi }: { midi: MidiApi }) {
             </div>
           )}
           {summary && practiceFor === selected.id && (
-            <PracticeArea scoreKey={selected.id} score={summary} midi={midi} onBeat={setBeat} onResult={(r) => robotReact(r.percent)} />
+            <PracticeArea key={selected.id} scoreKey={selected.id} score={summary} midi={midi} onBeat={setBeat} onResult={(r) => robotReact(r.percent)} />
           )}
           <ScoreView xml={selected.xml} highlightBeat={practiceFor === selected.id ? beat : null} />
         </section>

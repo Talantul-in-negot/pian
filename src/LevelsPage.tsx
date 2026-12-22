@@ -48,6 +48,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
   const latest = useRef(progress);
   const [edits, setEdits] = useState<Edits>(() => loadEdits());
   const [editRev, setEditRev] = useState(0); // restarts the practice panels when the notes change
+  const [unsaved, setUnsaved] = useState(false); // text written in the editor and not applied yet
   const base = pieceById(selectedId) ?? PATH[0];
   const piece = useMemo(() => withEdit(base, edits[base.id]), [base, edits]);
   const score = useMemo(() => parseMusicXml(piece.xml, piece.title), [piece]);
@@ -194,8 +195,8 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         <p className="score-info">
           Nivelul {piece.level} · tempo {piece.tempo} · {hintFor(stars)}
         </p>
-        <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} onApply={changeEdit} onReset={() => changeEdit(null)} midi={midi} />
-        <PracticeArea scoreKey={`${piece.id}:${editRev}`} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
+        <PieceEditor key={piece.id} spec={piece.spec} edited={!!edits[piece.id]} original={base.spec} onUnsaved={setUnsaved} onApply={changeEdit} onReset={() => changeEdit(null)} midi={midi} />
+        <PracticeArea key={`practice-${piece.id}`} scoreKey={`${piece.id}:${editRev}`} score={score} midi={midi} onBeat={setBeat} onResult={onResult} />
         <PieceHistory progress={progress[piece.id]} />
         {outcome && (
           <p className="msg ok" role="status">
@@ -210,7 +211,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         {saveFailed && <p className="msg error">Progresul sau modificările nu s-au putut salva în browser (spațiu plin sau mod privat).</p>}
         <p className="hint">Apasă pe o notă din partitură ca să-i pui degetația, să-i schimbi valoarea sau nota, ori s-o încercuiești.</p>
         <ScoreView xml={piece.xml} highlightBeat={beat} onPick={pickNote} selected={selected} />
-        {picked && <NotePopup key={`${piece.id}:${at!.hand}`} spec={piece.spec} note={picked} onApply={changeEdit} onClose={() => setAt(null)} />}
+        {picked && <NotePopup key={`${piece.id}:${at!.hand}`} spec={piece.spec} note={picked} unsaved={unsaved} onApply={changeEdit} onClose={() => setAt(null)} />}
       </section>
     </>
   );

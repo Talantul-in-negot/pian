@@ -26,7 +26,6 @@ export function startShared(): void {
     g.Statistici?.start({ app: APP, eticheta: LABEL, player: false });
     g.Recompense?.start({
       cheie: 'pian-xp',
-      josPeTelefon: true,
       insigne: [
         { id: 'pian-prima', ic: '🎹', nume: 'Prima piesă', desc: 'Prima piesă cântată bine, cu ambele mâini', numara: (ev: Run) => ev.bun && ev.maini === 'both', prag: 1 },
         { id: 'pian-3stele', ic: '⭐', nume: 'Trei stele', desc: 'Trei stele la o piesă', numara: (ev: Run) => ev.stele === 3, prag: 1 },

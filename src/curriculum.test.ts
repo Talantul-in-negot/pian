@@ -95,7 +95,7 @@ describe('anacrusis', () => {
   });
 
   it('still rejects a short later measure, and different first bars in the two hands', () => {
-    expect(() => buildPieceXml({ ...base, rh: 'C4q | D4q E4q' })).toThrow(/măsura 2/);
+    expect(() => buildPieceXml({ ...base, rh: 'C4q | D4q E4q' })).toThrow(/măsura 1:/); // the pickup is bar 0, as on the score
     expect(() => buildPieceXml({ ...base, rh: 'C4q | D4q E4q F4q', lh: 'rh | C3h.' })).toThrow(/prima măsură/);
   });
 });

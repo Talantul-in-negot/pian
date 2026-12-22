@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildPieceXml, type PieceSpec } from './curriculum';
+import { buildPieceXml, firstBarNumber, type PieceSpec } from './curriculum';
 import { removeNote, removeRest, restToNote, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
 import type { Edit } from './pieceEdits';
 
@@ -16,12 +16,14 @@ export type Picked = ReturnType<typeof timedNotes>[number] & { hand: 'rh' | 'lh'
 interface Props {
   spec: PieceSpec;
   note: Picked;
+  /** The editor holds text that is not applied: a change from here would throw it away. */
+  unsaved: boolean;
   onApply: (edit: Edit) => void;
   onClose: () => void;
 }
 
 /** The note clicked on the score: its finger, length, pitch and circle, each shown on the score as soon as it is chosen. */
-export function NotePopup({ spec, note, onApply, onClose }: Props) {
+export function NotePopup({ spec, note, unsaved, onApply, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -55,6 +57,10 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
   }
 
   function change(make: (t: string) => string) {
+    if (unsaved) {
+      setError('Ai ceva scris și neaplicat în „Modifică piesa”. Apasă acolo „Aplică” sau „Renunță la ce n-am aplicat”, apoi încearcă din nou.');
+      return;
+    }
     try {
       const next = make(text);
       const edit: Edit = {
@@ -74,7 +80,7 @@ export function NotePopup({ spec, note, onApply, onClose }: Props) {
     <div ref={box} className="note-popup" role="dialog" aria-label="Modifică nota">
       <div className="practice-row">
         <b>
-          {note.rest ? 'Pauză' : note.name} · măsura {note.bar + 1} · mâna {note.hand === 'rh' ? 'dreaptă' : 'stângă'}
+          {note.rest ? 'Pauză' : note.name} · măsura {note.bar + firstBarNumber(spec.rh, spec.time)} · mâna {note.hand === 'rh' ? 'dreaptă' : 'stângă'}
         </b>
         <button className="secondary" onClick={onClose}>
           Închide

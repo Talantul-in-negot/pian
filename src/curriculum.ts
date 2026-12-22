@@ -73,6 +73,16 @@ export function beatsPerBarOf(time?: [number, number]): number {
   return (beats * 4) / unit;
 }
 
+/** The number the score prints on a hand's first bar: 0 when it is a short pickup bar, else 1. */
+export function firstBarNumber(hand: string, time?: [number, number]): 0 | 1 {
+  try {
+    const beats = hand.split('|')[0].trim().split(/\s+/).filter(Boolean).reduce((s, t) => s + tokenBeats(t), 0);
+    return beats > 0 && beats < beatsPerBarOf(time) - 1e-9 ? 0 : 1;
+  } catch {
+    return 1;
+  }
+}
+
 function parseToken(token: string): Parsed {
   const parts = token.split('+');
   let length = -1;
@@ -117,14 +127,16 @@ interface Bar {
 
 /** The first bar may be shorter than the others (an anacrusis, or pickup); every other bar must be full. */
 function measuresOf(text: string, staff: number | null, barDivisions: number, who: string): Bar[] {
+  let first = 1; // the printed number of the first bar: 0 for a pickup
   return text.split('|').map((bar, i) => {
     const tokens = bar.trim().split(/\s+/).filter(Boolean);
     const parsed = tokens.map(parseToken);
     const sum = parsed.reduce((s, p) => s + p.length, 0);
     const fits = i === 0 ? sum > 0 && sum <= barDivisions : sum === barDivisions;
+    if (i === 0 && sum < barDivisions) first = 0;
     if (!fits) {
       const need = i === 0 ? `cel mult ${barDivisions / DIVISIONS}` : `${barDivisions / DIVISIONS}`;
-      throw new Error(`${who}, măsura ${i + 1}: are ${sum / DIVISIONS} timpi, trebuie ${need}`);
+      throw new Error(`${who}, măsura ${i + first}: are ${sum / DIVISIONS} timpi, trebuie ${need}`);
     }
     return { xml: parsed.map((p) => noteXml(p, staff)).join(''), divisions: sum };
   });

@@ -64,3 +64,26 @@ describe('importing a MIDI file', () => {
     expect(() => parseMidiFile(new Uint8Array(empty))).toThrow(/nu conține note/);
   });
 });
+
+describe('silences and time signatures', () => {
+  const v = (n: number) => (n < 128 ? [n] : [0x80 | (n >> 7), n & 127]);
+  const file = (events: number[]) => {
+    const track = [...events, 0, 0xff, 0x2f, 0];
+    return new Uint8Array([...ascii('MThd'), ...u32(6), 0, 0, 0, 1, 0, 96, ...ascii('MTrk'), ...u32(track.length), ...track]);
+  };
+  const note = (wait: number, midi: number, ticks: number) => [...v(wait), 0x90, midi, 90, ...v(ticks), 0x80, midi, 0];
+  const read = (events: number[]) => parseMusicXml(midiScoreToMusicXml(parseMidiFile(file(events))));
+
+  it('keeps every note where it was played, ties over bar lines, and fills a legato gap', () => {
+    // a beat of rest, a quarter released a little early, then a note held from beat 2 to beat 5
+    const score = read([...note(96, 60, 88), ...note(8, 62, 96 * 3), ...note(96 * 3, 64, 96 * 3)]);
+    expect(score.notes.map((n) => [n.midi, n.start, n.duration])).toEqual([[60, 1, 1], [62, 2, 3], [64, 8, 3]]);
+  });
+
+  it('reads 3/4', () => {
+    const score = read([0, 0xff, 0x58, 4, 3, 2, 24, 8, ...note(0, 60, 96), ...note(96 * 2, 62, 96 * 3)]);
+    expect(score.beatsPerBar).toBe(3);
+    expect(score.measures).toBe(2);
+    expect(score.notes.map((n) => [n.start, n.measure])).toEqual([[0, 1], [3, 2]]);
+  });
+});
