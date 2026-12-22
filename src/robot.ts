@@ -32,7 +32,7 @@ export const FAQS: Faq[] = [
     pattern: /stea|stele|steluta|puncte|scor/,
     question: 'Cum primesc stele?',
     answer:
-      'Stelele se dau când cânți piesa cu ambele mâini. ★ termini piesa. ★★ o cânți cu cel mult câteva greșeli („Aștept notele”) sau cu un ritm bun, la 60% („Cu tempo”). ★★★ o cânți cu ritm foarte bun, cel puțin 85%, la viteza de 75% sau mai mare.',
+      'Stelele se dau când cânți piesa cu ambele mâini. ★ termini piesa cu cel puțin 40%. ★★ cel puțin 85% la „Aștept notele” sau 60% la „Cu tempo”. ★★★ ritm de cel puțin 85% la „Cu tempo”, la viteza de 75% sau mai mare.',
     go: { tab: 'levels', label: 'Vezi nivelurile' },
   },
   {
@@ -46,7 +46,7 @@ export const FAQS: Faq[] = [
     pattern: /mod|asteapt|tempo|ritm|metronom|viteza|incet|repede/,
     question: 'Ce înseamnă „Aștept notele” și „Cu tempo”?',
     answer:
-      'La „Aștept notele” partitura nu merge mai departe până nu cânți nota corectă: poți cânta cât de încet vrei. La „Cu tempo și ritm” auzi un metronom, iar aplicația măsoară cât de aproape de timp ai cântat fiecare notă. Începe cu viteza de 50% sau 75%.',
+      'La „Aștept notele” poți cânta cât de încet vrei: dacă greșești, greșeala se notează și mergi mai departe (dacă debifezi opțiunea, partitura așteaptă nota corectă). La „Cu tempo și ritm” auzi un metronom, iar aplicația măsoară cât de aproape de timp ai cântat fiecare notă. Începe cu viteza de 50% sau 75%.',
   },
   {
     pattern: /mana|maini|dreapta|stanga/,
@@ -58,7 +58,7 @@ export const FAQS: Faq[] = [
     pattern: /partitur|musicxml|incarc|adaug|fisier|mxl|descarc|poza/,
     question: 'Cum adaug o partitură?',
     answer:
-      'La „Partituri” încarci un fișier MusicXML (.musicxml, .xml sau .mxl), de exemplu exportat din MuseScore. Poți exersa pe el la fel ca la niveluri, dar fără stele.',
+      'La „Partituri” încarci un fișier MusicXML (.musicxml, .xml sau .mxl), de exemplu exportat din MuseScore, sau un fișier MIDI (.mid). Poți exersa pe el la fel ca la niveluri, dar fără stele.',
     go: { tab: 'scores', label: 'Deschide Partituri' },
   },
   {

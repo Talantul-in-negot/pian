@@ -97,9 +97,6 @@ export function ScoresPage({ midi }: { midi: MidiApi }) {
             onChange={(e) => void onFiles(e.target.files)}
           />
         </label>
-        <button className="secondary" onClick={() => add(BONNIE_XML, 'My Bonnie Lies over the Ocean')}>
-          Adaugă „My Bonnie”
-        </button>
         <button className="secondary" onClick={() => add(SAMPLE_XML, 'Exemplu')}>
           Adaugă un exemplu
         </button>
@@ -155,31 +152,4 @@ export function ScoresPage({ midi }: { midi: MidiApi }) {
       )}
     </>
   );
-}
-
-const BONNIE_XML = makeBonnieXml();
-
-/** Traditional melody in G with a simple broken-chord bass for the left hand. */
-function makeBonnieXml(): string {
-  type N = [string, number, number];
-  const bars: N[][] = [
-    [['G',4,1],['B',4,1],['D',5,1]], [['G',4,1],['A',4,1],['B',4,1]], [['A',4,1],['G',4,1],['E',4,1]],
-    [['G',4,1],['A',4,1],['B',4,1]], [['G',4,1],['E',4,1],['D',4,1]], [['E',4,1],['D',4,1],['B',3,1]],
-    [['G',4,1],['B',4,1],['D',5,1]], [['G',4,1],['A',4,1],['B',4,1]], [['A',4,1],['G',4,1],['E',4,1]],
-    [['G',4,1],['A',4,1],['B',4,1]], [['G',4,1],['E',4,1],['D',4,1]], [['E',4,1],['D',4,1],['G',4,1]],
-    [['D',4,1],['G',4,2]], [['B',4,1],['A',4,1],['G',4,1]], [['E',4,1],['G',4,1],['A',4,1]],
-    [['B',4,1],['A',4,1],['G',4,1]], [['E',4,1],['G',4,1],['A',4,1]], [['B',4,1],['A',4,1],['G',4,1]],
-    [['E',4,1],['D',4,1],['B',3,1]], [['E',4,1],['D',4,1],['G',4,1]],
-  ];
-  const harmony = ['G','C','G','D','G','D','G','C','G','D','G','G','D','G','C','G','C','G','D','G'];
-  const triads: Record<string, [string,string,string]> = { G:['G','B','D'], C:['C','E','G'], D:['D','F','A'] };
-  const pitch = (step:string, octave:number) => `<pitch><step>${step}</step><octave>${octave}</octave></pitch>`;
-  const note = (step:string, octave:number, staff:number, chord=false) => `<note>${chord?'<chord/>':''}${pitch(step,octave)}<duration>2</duration><voice>${staff}</voice><type>quarter</type><staff>${staff}</staff></note>`;
-  const measures = bars.map((bar,i) => {
-    const melody = bar.map(([s,o])=>note(s,o,1)).join('');
-    const [root,third,fifth]=triads[harmony[i]];
-    const bass = [note(root,2,2),note(third,3,2,true),note(fifth,3,2,true),note(fifth,3,2),note(third,3,2,true),note(root,2,2)].join('');
-    return `<measure number="${i+1}">${i===0?'<attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>':''}${melody}<backup><duration>6</duration></backup>${bass}</measure>`;
-  }).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>My Bonnie Lies over the Ocean</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${measures}</part></score-partwise>`;
 }

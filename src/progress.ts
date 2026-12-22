@@ -2,7 +2,7 @@
  * Stars, unlocking and saving for the learning path.
  *
  * Stars, per piece, from the best result so far (only a run with both hands counts):
- *   1 star   wait mode finished, or tempo mode at 40% or more
+ *   1 star   wait mode finished with 40% or more of the steps clean, or tempo mode at 40% or more
  *   2 stars  wait mode at 85% or more, or tempo mode at 60% or more
  *   3 stars  tempo mode at 85% or more, at 75% of the written speed or faster
  * Every piece is open from the start; the stars only show how well it is played. (Locking is kept in the API so it
@@ -71,7 +71,7 @@ export const STARS_TO_UNLOCK = 2;
 
 export function starsFor(r: Result): Stars {
   if (r.hand !== 'both') return 0;
-  if (r.mode === 'wait') return r.percent >= 85 ? 2 : 1;
+  if (r.mode === 'wait') return r.percent >= 85 ? 2 : r.percent >= 40 ? 1 : 0;
   if (r.percent >= 85 && r.speed >= 0.75) return 3;
   if (r.percent >= 60) return 2;
   return r.percent >= 40 ? 1 : 0;

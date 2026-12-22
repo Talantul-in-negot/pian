@@ -26,7 +26,7 @@ const Stars = ({ n }: { n: number }) => (
 
 /** What to do for the next star, given the stars the piece has now. */
 function hintFor(stars: number): string {
-  if (stars === 0) return 'Cântă piesa până la capăt cu ambele mâini ca să primești prima stea.';
+  if (stars === 0) return 'Prima stea: termină piesa cu ambele mâini, cu cel puțin 40% la „Aștept notele” sau la „Cu tempo”.';
   if (stars === 1) return 'A doua stea: cel puțin 85% la „Aștept notele” sau 60% la „Cu tempo”.';
   if (stars === 2) return 'A treia stea: ritm de cel puțin 85% la „Cu tempo”, la viteza de 75% sau mai mare.';
   return 'Ai toate stelele la piesa asta!';

@@ -16,8 +16,10 @@ const wait = (percent: number, hand: Result['hand'] = 'both'): Result => ({ mode
 const tempo = (percent: number, speed = 0.75, hand: Result['hand'] = 'both'): Result => ({ mode: 'tempo', percent, speed, hand });
 
 describe('starsFor', () => {
-  it('gives wait mode 1 star for finishing and 2 for 85% or more', () => {
-    expect(starsFor(wait(0))).toBe(1);
+  it('gives wait mode 1 star from 40% clean steps and 2 from 85%; finishing alone gives none', () => {
+    expect(starsFor(wait(0))).toBe(0);
+    expect(starsFor(wait(39))).toBe(0);
+    expect(starsFor(wait(40))).toBe(1);
     expect(starsFor(wait(84))).toBe(1);
     expect(starsFor(wait(85))).toBe(2);
     expect(starsFor(wait(100))).toBe(2);

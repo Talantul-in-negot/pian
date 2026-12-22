@@ -101,3 +101,20 @@ describe('summarizeRhythm', () => {
     expect(s).toMatchObject({ hitNotes: 0, percent: 0, meanDeviationMs: null });
   });
 });
+
+describe('keys struck for nothing', () => {
+  const steps = [0, 1, 2, 3].map((start) => ({ start, measure: 1, notes: [60] }));
+  const cfg = { beatMs: 500, t0: 0 };
+
+  it('cost a note each, so striking everything scores nothing', () => {
+    const run = newRhythmRun(steps);
+    steps.forEach((s) => [60, 61, 62, 63, 64].forEach((n) => registerNote(run, steps, cfg, n, s.start * 500)));
+    expect(summarizeRhythm(run, steps, cfg)).toMatchObject({ onTimeNotes: 4, extraNotes: 16, percent: 0 });
+  });
+
+  it('do not cost twice when they replace the right note', () => {
+    const run = newRhythmRun(steps);
+    steps.forEach((s, i) => registerNote(run, steps, cfg, i === 1 ? 61 : 60, s.start * 500));
+    expect(summarizeRhythm(run, steps, cfg)).toMatchObject({ missedNotes: 1, extraNotes: 1, percent: 75 });
+  });
+});

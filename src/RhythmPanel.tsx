@@ -239,6 +239,7 @@ function RhythmResult({ summary }: { summary: RhythmSummary }) {
       <p>
         {summary.onTimeNotes} din {summary.totalNotes} note cântate la timp · {summary.missedNotes}{' '}
         {summary.missedNotes === 1 ? 'ratată' : 'ratate'} · {summary.extraNotes} în plus sau greșite
+        {summary.extraNotes > summary.missedNotes && ' · notele în plus scad scorul'}
       </p>
       {mean !== null && (
         <p>

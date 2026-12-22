@@ -5,6 +5,8 @@ import { circleKeys, circleNotes, noteHeads, type NoteHit } from './circles';
 import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
+/** A score with the printed sheet's rows is drawn at least this wide; a narrower screen swipes across it. */
+const ROWS_MIN_WIDTH = 900;
 
 /** Draw with the largest size at which every row printed on the sheet stays one row (never below half size). */
 function renderInRows(osmd: OpenSheetMusicDisplay, rows: number): void {
@@ -42,6 +44,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   }, [xml]);
 
   const circledKey = xml.includes('<!--circled-key-->');
+  const printedRows = xml.includes('new-system="yes"');
 
   // draw the circles after the score, and again whenever the renderer redraws it (a resize does)
   useEffect(() => {
@@ -84,6 +87,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
     let resize: ResizeObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setState('loading');
+    el.style.minWidth = shownXml.includes('new-system="yes"') ? `${ROWS_MIN_WIDTH}px` : '';
 
     (async () => {
       try {
@@ -144,6 +148,11 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
       while (!iterator.EndReached && beat() < highlightBeat - EPS) cursor.next();
       // keep the cursor in view, but only scroll when it has left the screen (not on every note), and gently
       const box = cursor.cursorElement?.getBoundingClientRect();
+      const view = container.current?.parentElement;
+      const seen = view?.getBoundingClientRect();
+      if (box && view && seen && (box.left < seen.left + 16 || box.right > seen.right - 48)) {
+        view.scrollBy({ left: box.left - seen.left - seen.width / 4, behavior: 'smooth' });
+      }
       if (box && (box.top < 90 || box.bottom > window.innerHeight - 90)) {
         window.scrollBy({ top: box.top - window.innerHeight / 3, behavior: 'smooth' });
       }
@@ -160,7 +169,10 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
       </label>
       {state === 'loading' && <p className="msg">Se desenează partitura…</p>}
       {state === 'error' && <p className="msg error">Nu am putut desena partitura. Notele au fost totuși citite.</p>}
-      <div ref={container} className={`score-canvas${onPick ? ' editable' : ''}`} onClick={pick} />
+      {printedRows && <p className="hint swipe-hint">Glisează partitura la stânga sau la dreapta ca s-o vezi toată.</p>}
+      <div className={`score-canvas${onPick ? ' editable' : ''}`} onClick={pick}>
+        <div ref={container} />
+      </div>
     </div>
   );
 }

@@ -1,3 +1,6 @@
 node_modules
 dist
 *.tsbuildinfo
+# scanned sheets (third-party) and local tool settings
+docs/
+.claude/

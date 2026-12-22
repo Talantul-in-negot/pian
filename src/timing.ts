@@ -75,7 +75,7 @@ export interface RhythmSummary {
   extraNotes: number;
   /** Average signed deviation of the hit notes in ms (positive = late), or null when none. */
   meanDeviationMs: number | null;
-  /** Share of all notes that were hit on time, 0-100. */
+  /** Share of all notes that were hit on time, less the keys struck for nothing, 0-100. */
   percent: number;
   /** Printed measure numbers where a note was missed, off time or extra, ascending. */
   problemMeasures: number[];
@@ -112,6 +112,10 @@ export function summarizeRhythm(run: RhythmRun, steps: Step[], cfg: TimingConfig
     if (nearest) problems.add(nearest.measure);
   }
 
+  // a wrong key in place of the right one is already counted as a missed note; only the keys beyond that cost more,
+  // otherwise striking every key would still score
+  const surplus = Math.max(0, run.extra.length - (total - hit));
+
   return {
     totalNotes: total,
     hitNotes: hit,
@@ -119,7 +123,7 @@ export function summarizeRhythm(run: RhythmRun, steps: Step[], cfg: TimingConfig
     missedNotes: total - hit,
     extraNotes: run.extra.length,
     meanDeviationMs: hit ? deviationSum / hit : null,
-    percent: total ? Math.round((onTime / total) * 100) : 0,
+    percent: total ? Math.round((Math.max(0, onTime - surplus) / total) * 100) : 0,
     problemMeasures: [...problems].sort((a, b) => a - b),
   };
 }

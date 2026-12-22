@@ -122,3 +122,5 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .note-popup .chip { font: inherit; font-size: 0.9rem; cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 1px solid #b8d3ae; background: #fff; }
 .note-popup .chip[aria-pressed='true'] { background: #4a8b3c; color: #fff; }
 .note-popup .chip:disabled { opacity: 0.45; cursor: default; }
+.swipe-hint { display: none; }
+@media (max-width: 940px) { .swipe-hint { display: block; } }
