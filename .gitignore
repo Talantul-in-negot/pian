@@ -4,3 +4,5 @@ dist
 # scanned sheets (third-party) and local tool settings
 docs/
 .claude/
+# code graph, rebuilt with "graphify update ."
+graphify-out/
