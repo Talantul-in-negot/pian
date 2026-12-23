@@ -112,6 +112,9 @@ export function startRobot(): void {
     placeholder: 'Scrie întrebarea ta (ex: cum conectez orga?)',
     nota: 'Răspunsurile sunt pregătite în aplicație. Nu e inteligență artificială.',
     salut: 'Salut! Sunt robotelul tău de pian. Cântăm împreună?',
+    app: 'pian',
+    pot: 'îți spun cum conectezi orga și cum merge aplicația',
+    pasi: () => [{ rang: 4, text: 'Alege o piesă și cânt-o o dată cu ambele mâini.', buton: 'Vezi nivelurile', mergi: () => goTab('levels') }],
     sugestii: () => SUGGESTIONS,
     raspunde: (q: string) =>
       R.compune({
