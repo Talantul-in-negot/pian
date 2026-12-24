@@ -1,6 +1,8 @@
 import { goTab, type Tab } from './nav';
 import { PATH } from './curriculum';
 import { loadProgress, nextPiece } from './progress';
+import { loadEdits, withEdit } from './pieceEdits';
+import { quizSets } from './robotQuiz';
 
 /**
  * The shared robot (shared/robotel.v2.js, the same one as in the other Talantul în negoț apps).
@@ -129,6 +131,12 @@ export function startRobot(): void {
     pot: 'îți spun cum conectezi orga și cum merge aplicația',
     teme: true, // after an answer: "explică mai simplu", "dă-mi un exemplu", "dă-mi un exercițiu"
     pasi: () => [{ rang: 4, ...next() }],
+    // "Întreabă-mă tu" and the plan for a test: the basics, then the pieces as they are now (with the learner's own changes)
+    seturi: () => {
+      const edits = loadEdits();
+      return quizSets(PATH.map((p) => withEdit(p, edits[p.id])));
+    },
+    planLectie: 'exersează',
     sugestii: () => SUGGESTIONS,
     raspunde: (q: string) => {
       const n = R.norm(q);

@@ -9,6 +9,7 @@ import type { Result } from './progress';
 interface Statistici {
   start(cfg: Record<string, unknown>): void;
   log(app: string, ev: Record<string, unknown>): void;
+  variante(q: unknown): unknown;
 }
 interface Recompense {
   start(cfg: Record<string, unknown>): void;
@@ -23,7 +24,12 @@ export const GOOD_RUN = 60;
 
 export function startShared(): void {
   try {
-    g.Statistici?.start({ app: APP, eticheta: LABEL, player: false });
+    g.Statistici?.start({ app: APP, eticheta: LABEL, player: false }); // the runs log themselves, see recordRun
+    document.addEventListener('exercitii:raspuns', (e) => {
+      const d = (e as CustomEvent<QuizAnswer>).detail;
+      if (!d.q.sec) return; // a finished run
+      g.Statistici?.log(APP, { e: LABEL, s: d.q.sec, ok: d.ok, q: d.q.q, c: d.sol, a: d.dat, k: d.q.cheieStat, v: g.Statistici.variante(d.q) });
+    });
     g.Recompense?.start({
       cheie: 'pian-xp',
       insigne: [
@@ -36,6 +42,14 @@ export function startShared(): void {
   } catch {
     /* the shared modules are optional */
   }
+}
+
+/** An answer to one of the robot's questions (shared/exercitii.v1.js). */
+interface QuizAnswer {
+  q: { q: string; sec?: string; cheieStat?: string };
+  ok: boolean;
+  sol?: string;
+  dat?: string;
 }
 
 interface Run {
