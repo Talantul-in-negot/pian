@@ -1,4 +1,6 @@
 import { goTab, type Tab } from './nav';
+import { PATH } from './curriculum';
+import { loadProgress, nextPiece } from './progress';
 
 /**
  * The shared robot (shared/robotel.v2.js, the same one as in the other Talantul în negoț apps).
@@ -25,6 +27,8 @@ interface Faq {
   question: string;
   answer: string;
   go?: { tab: Tab; label: string };
+  /** Shown when the child asks "dă-mi un exemplu" after this answer. */
+  example?: string;
 }
 
 export const FAQS: Faq[] = [
@@ -33,26 +37,29 @@ export const FAQS: Faq[] = [
     question: 'Cum primesc stele?',
     answer:
       'Stelele se dau când cânți piesa cu ambele mâini. ★ termini piesa cu cel puțin 40%. ★★ cel puțin 85% la „Aștept notele” sau 60% la „Cu tempo”. ★★★ ritm de cel puțin 85% la „Cu tempo”, la viteza de 75% sau mai mare.',
+    example: 'Cânți o piesă la „Aștept notele”, cu ambele mâini, și iese 88%: primești ★★. A doua zi o cânți la „Cu tempo”, la viteza 80%, cu ritmul 86%: primești ★★★.',
     go: { tab: 'levels', label: 'Vezi nivelurile' },
   },
   {
-    pattern: /nivel|deblochez|blocat|urmatoarea|urmator|lacat|trec mai departe/,
+    pattern: /nivel|orice piesa|deblochez|blocat|urmatoarea|urmator|lacat|trec mai departe/,
     question: 'Pot cânta orice piesă?',
     answer:
       'Toate piesele sunt deschise de la început, alegi oricare. Stelele arată cât de bine o cânți; poți reîncerca oricând o piesă ca să ai mai multe.',
     go: { tab: 'levels', label: 'Vezi nivelurile' },
   },
   {
-    pattern: /mod|asteapt|tempo|ritm|metronom|viteza|incet|repede/,
+    pattern: /mod|asteapt|tempo|ritm(?!uri)|metronom|viteza|incet|repede/,
     question: 'Ce înseamnă „Aștept notele” și „Cu tempo”?',
     answer:
       'La „Aștept notele” poți cânta cât de încet vrei: dacă greșești, greșeala se notează și mergi mai departe (dacă debifezi opțiunea, partitura așteaptă nota corectă). La „Cu tempo și ritm” auzi un metronom, iar aplicația măsoară cât de aproape de timp ai cântat fiecare notă. Începe cu viteza de 50% sau 75%.',
+    example: 'Piesă nouă: începi la „Aștept notele” și cauți fiecare clapă în liniște. Când o știi, treci la „Cu tempo”, întâi la 50% din viteză.',
   },
   {
     pattern: /mana|maini|dreapta|stanga/,
     question: 'Pot exersa cu o singură mână?',
     answer:
       'Da. Înainte de „Începe” alegi „doar dreapta” sau „doar stânga”. E bun pentru învățat, dar stelele se dau doar când cânți cu ambele mâini.',
+    example: 'Cânți de două ori doar cu dreapta, de două ori doar cu stânga, apoi o dată rar cu ambele mâini.',
   },
   {
     pattern: /partitur|musicxml|incarc|adaug|fisier|mxl|descarc|poza/,
@@ -62,7 +69,7 @@ export const FAQS: Faq[] = [
     go: { tab: 'scores', label: 'Deschide Partituri' },
   },
   {
-    pattern: /acompaniament|stil|ritmuri automate|sunet|aud|zgomot|note in plus/,
+    pattern: /acompaniament|stil|ritmuri|canta singur|sunet|aud|zgomot|note in plus/,
     question: 'Orga cântă singură ritmuri, ce fac?',
     answer:
       'Oprește acompaniamentul automat (stilul) al orgii înainte să exersezi: altfel orga trimite note pe care nu le-ai cântat tu, iar aplicația le socotește greșeli.',
@@ -106,6 +113,12 @@ export function startRobot(): void {
       h('p', {}, 'Încearcă cu alte cuvinte, de exemplu „orga”, „stele”, „nivel” sau „partitură”.'),
     );
 
+  // the piece to play next, with its level: what "dă-mi un exercițiu" and "Ce fac acum?" propose
+  const next = () => {
+    const p = nextPiece(loadProgress(), PATH);
+    return { text: `Cântă „${p.title}” (nivelul ${p.level}), întâi rar, apoi cu ambele mâini.`, buton: `🎹 Nivelul ${p.level}: ${p.title}`, mergi: () => goTab('levels') };
+  };
+
   R.init({
     titlu: 'Întreabă-mă',
     subtitlu: 'Te ajut cu pianul: orga, stelele, partiturile și statisticile.',
@@ -114,19 +127,25 @@ export function startRobot(): void {
     salut: 'Salut! Sunt robotelul tău de pian. Cântăm împreună?',
     app: 'pian',
     pot: 'îți spun cum conectezi orga și cum merge aplicația',
-    pasi: () => [{ rang: 4, text: 'Alege o piesă și cânt-o o dată cu ambele mâini.', buton: 'Vezi nivelurile', mergi: () => goTab('levels') }],
+    teme: true, // after an answer: "explică mai simplu", "dă-mi un exemplu", "dă-mi un exercițiu"
+    pasi: () => [{ rang: 4, ...next() }],
     sugestii: () => SUGGESTIONS,
-    raspunde: (q: string) =>
-      R.compune({
+    raspunde: (q: string) => {
+      const n = R.norm(q);
+      const f = FAQS.find((x) => x.pattern.test(n));
+      const r = R.compune({
         q,
-        n: R.norm(q),
-        faq: FAQS.map((f) => ({ k: f.pattern, f })),
+        n,
+        faq: FAQS.map((x) => ({ k: x.pattern, f: x })),
         hits: [],
         prag: 0,
         same: () => false,
         carduri: { faq: (x: { f: Faq }) => card(x.f), hit: () => h('span'), nimic: nothing },
-        cand: () => FAQS.map((f) => ({ label: f.question, n: R.norm(f.question) })),
-      }),
+        cand: () => FAQS.map((x) => ({ label: x.question, n: R.norm(x.question) })),
+      });
+      if (!f) return r;
+      return { ...r, tema: { nume: f.question.replace(/\?$/, ''), text: f.answer, exemple: f.example ? [f.example] : [], exercitiu: next() } };
+    },
   });
 }
 
