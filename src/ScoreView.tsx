@@ -28,12 +28,18 @@ interface Props {
   selected?: NoteHit | null;
 }
 
-/** Draws a MusicXML score. The renderer is large, so it loads only when a score is opened. */
+const canObserve = typeof IntersectionObserver !== 'undefined';
+
+/**
+ * Draws a MusicXML score. The renderer is large and slow to start, so it waits until the score is about to be seen:
+ * on a phone the score is two screens below the list of pieces.
+ */
 export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [showNames, setShowNames] = useState(false);
+  const [near, setNear] = useState(!canObserve);
   const shownXml = useMemo(() => (showNames ? addNoteNames(xml) : xml), [xml, showNames]);
   const circled = useMemo(() => {
     try {
@@ -45,6 +51,24 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
 
   const circledKey = xml.includes('<!--circled-key-->');
   const printedRows = xml.includes('new-system="yes"');
+
+  useEffect(() => {
+    if (near || !container.current) return;
+    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '600px 0px' });
+    seen.observe(container.current);
+    // later, on a quiet page, only fetch the renderer, so the score can be drawn without internet too
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    const timer = saveData ? undefined : setTimeout(() => void import('opensheetmusicdisplay').catch(() => undefined), 8000);
+    return () => {
+      seen.disconnect();
+      clearTimeout(timer);
+    };
+  }, [near]);
+
+  // practice has started: the cursor needs the score, wherever the page is scrolled
+  useEffect(() => {
+    if (highlightBeat != null) setNear(true);
+  }, [highlightBeat]);
 
   // draw the circles after the score, and again whenever the renderer redraws it (a resize does)
   useEffect(() => {
@@ -81,7 +105,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
 
   useEffect(() => {
     const el = container.current;
-    if (!el) return;
+    if (!el || !near) return;
     let cancelled = false;
     let osmd: OpenSheetMusicDisplay | undefined;
     let resize: ResizeObserver | undefined;
@@ -128,7 +152,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
       }
       el.replaceChildren();
     };
-  }, [shownXml]);
+  }, [shownXml, near]);
 
   // Move the cursor to the step being played. The cursor visits the score in playback order,
   // but CurrentSourceTimestamp is the position as written, which is what the note list uses.
