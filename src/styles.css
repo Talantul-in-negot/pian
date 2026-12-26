@@ -124,3 +124,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .note-popup .chip:disabled { opacity: 0.45; cursor: default; }
 .swipe-hint { display: none; }
 @media (max-width: 940px) { .swipe-hint { display: block; } }
+
+/* finger numbers: bold, so they stand out from the bar numbers */
+.score-canvas .osmd-fingering text { font-weight: bold; font-size: 17px; }
