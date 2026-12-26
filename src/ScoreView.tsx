@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { addNoteNames } from './scoreNames';
-import { arcsIn, circleKeys, circleNotes, drawArcs, noteHeads, type NoteHit } from './circles';
+import { arcsIn, circleKeys, circleNotes, drawArcs, keepFlags, noteHeads, type NoteHit } from './circles';
 import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
@@ -117,10 +117,12 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
 
     (async () => {
       try {
-        const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
+        const library = await import('opensheetmusicdisplay');
+        const { OpenSheetMusicDisplay } = library;
         if (cancelled) return;
         osmd = new OpenSheetMusicDisplay(el, { autoResize: false, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above', newSystemFromXML: true });
         osmd.EngravingRules.SlurPlacementAtStems = true; // an arc clears the beam of eighths instead of cutting it
+        keepFlags(library, osmd, arcsIn(shownXml));
         await osmd.load(shownXml);
         if (cancelled) return;
         const rows = (shownXml.match(/new-system="yes"/g)?.length ?? 0) + 1;

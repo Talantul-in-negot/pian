@@ -31,4 +31,11 @@ describe('arcs on the score', () => {
     expect(arcsIn(tie)).toHaveLength(1);
     expect(parseMusicXml(tie).notes.map((n) => [n.midi, n.start, n.duration])).toEqual([[60, 0, 2], [62, 2, 6]]);
   });
+
+  it('writes a tied upper note over a moving bass as one dotted note, struck once', () => {
+    const xml = buildPieceXml({ ...base, rh: 'C5w', lh: 'C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h' });
+    expect(arcsIn(xml).map((a) => a.flags?.map((f) => f[1]))).toEqual([[50, 52]]); // the slur in the bass; D and E keep their flags
+    expect(xml).toContain('<type>quarter</type><dot/>');
+    expect(parseMusicXml(xml).notes.filter((n) => n.midi === 60).map((n) => [n.start, n.duration])).toEqual([[0, 1.5], [1.5, 0.5], [2, 2]]);
+  });
 });

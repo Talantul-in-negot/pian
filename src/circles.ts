@@ -233,3 +233,36 @@ export function joinNeighbours<T extends { start: number; duration: number; staf
   }
   return groups;
 }
+
+/**
+ * Leave some eighths out of the automatic beams. The renderer has no setting for single notes, and drops a beam of
+ * one note written in the file, so its beaming step is told these notes are spoken for.
+ */
+export function keepFlags(library: object, osmd: OpenSheetMusicDisplay, arcs: Arc[]): void {
+  type Note = { sourceNote: { halfTone: number; getAbsoluteTimestamp(): { RealValue: number } } };
+  interface Measure {
+    rules: { keptFlags?: Set<string> };
+    ParentStaff: { idInMusicSheet: number };
+    staffEntries: { graphicalVoiceEntries: { notes: Note[]; vfStaveNote: unknown }[] }[];
+  }
+  type Beaming = { autoBeamNotes(this: Measure, spoken: unknown[]): void; keepsFlags?: boolean };
+  const keys = arcs.flatMap((a) => (a.flags ?? []).map(([beat, midi]) => hitKey({ beat, staff: a.staff, midi })));
+  (osmd.EngravingRules as unknown as Measure['rules']).keptFlags = new Set(keys);
+  const proto = (library as { VexFlowMeasure?: { prototype: Beaming } }).VexFlowMeasure?.prototype;
+  if (!proto?.autoBeamNotes || proto.keepsFlags) return;
+  const beam = proto.autoBeamNotes;
+  proto.keepsFlags = true;
+  proto.autoBeamNotes = function (spoken) {
+    const kept = this.rules.keptFlags;
+    const staff = this.ParentStaff.idInMusicSheet + 1;
+    const own = !kept?.size
+      ? []
+      : this.staffEntries
+          .flatMap((e) => e.graphicalVoiceEntries)
+          .filter((v) =>
+            v.notes.some((n) => kept.has(hitKey({ beat: n.sourceNote.getAbsoluteTimestamp().RealValue * 4, staff, midi: n.sourceNote.halfTone + 12 }))),
+          )
+          .map((v) => v.vfStaveNote);
+    beam.call(this, [...spoken, ...own]);
+  };
+}

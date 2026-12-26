@@ -46,6 +46,14 @@ export interface Level {
   pieces: Piece[];
 }
 
+/** How a length in divisions is written as a single note. */
+const WRITTEN: Record<number, { type: string; dot: boolean }> = {
+  4: { type: 'quarter', dot: false },
+  6: { type: 'quarter', dot: true },
+  8: { type: 'half', dot: false },
+  12: { type: 'half', dot: true },
+  16: { type: 'whole', dot: false },
+};
 const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
 const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
 const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
@@ -68,6 +76,8 @@ interface Pitch {
   /** Set by linkArcs: a short arc to the same pitch ties the two notes, which are then struck once. */
   tieStop?: boolean;
   tieStart?: boolean;
+  /** The arc drawn for this tie; it goes away when the two notes are written as one. */
+  tieArc?: Arc;
 }
 
 interface Parsed {
@@ -148,6 +158,8 @@ export interface Arc {
   fromMidi: number;
   toMidi: number;
   above: boolean;
+  /** Eighths that keep their own flag because of this arc, as [beat, MIDI note]. */
+  flags?: [number, number][];
 }
 
 /**
@@ -182,7 +194,19 @@ function linkArcs(tokens: Parsed[], staff: number | null, arcs: Arc[]): void {
         n.tieStart = true;
         target.tieStop = true;
       }
-      arcs.push({ from: beats[i], to: beats[end], staff: staff ?? 1, fromMidi: midiOf(n), toMidi: midiOf(target), above: n.arc === 's' });
+      const arc: Arc = { from: beats[i], to: beats[end], staff: staff ?? 1, fromMidi: midiOf(n), toMidi: midiOf(target), above: n.arc === 's' };
+      arcs.push(arc);
+      // as on a vocal score: an arc from a longer note that ends on an eighth is one syllable, the next eighth
+      // is another, so the two are not beamed
+      const after = tokens[end + 1];
+      if (token.length > 2 && next.length === 2 && after?.length === 2 && after.pitches.length) {
+        const other = lowestFirst(after);
+        arc.flags = [
+          [beats[end], midiOf(target)],
+          [beats[end + 1], midiOf(other[target === to[0] ? 0 : other.length - 1])],
+        ];
+      }
+      if (same && end === i + 1) n.tieArc = arc;
     }
   });
 }
@@ -194,16 +218,30 @@ const midiOf = (p: Pitch) => 12 * (p.octave + 1) + 'C D EF G A B'.indexOf(p.step
  * The notes of one bar of a hand. A bar with notes struck together is written as two voices, as on a hymn sheet:
  * the lowest note of each chord with the stem down, everything else with the stem up.
  */
-function barXml(parsed: Parsed[], staff: number | null): string {
+function barXml(parsed: Parsed[], staff: number | null, arcs: Arc[]): string {
   const voice = staff === 2 ? 5 : 1;
   if (!parsed.some((p) => p.pitches.length > 1)) return parsed.map((p) => noteXml(p, staff, voice)).join('');
   let upper = '';
   let lower = '';
   let total = 0;
-  for (const p of parsed) {
-    const [low, ...rest] = [...p.pitches].sort((a, b) => height(a) - height(b));
+  const tops = parsed.map((p) => [...p.pitches].sort((a, b) => height(a) - height(b)));
+  let joined = false; // the upper note of this token was already written, as part of the one before
+  for (const [i, p] of parsed.entries()) {
+    const [low, ...rest] = tops[i];
     const chord = rest.length > 0;
-    upper += noteXml(chord ? { ...p, pitches: rest } : p, staff, voice, p.pitches.length ? 'up' : undefined);
+    let top: Parsed = chord ? { ...p, pitches: rest } : p;
+    // two tied notes over a moving lower voice are printed as one longer note (a dotted quarter, a half)
+    const [held, ...others] = top.pitches;
+    const then = tops[i + 1];
+    const as: (typeof WRITTEN)[number] | undefined = then?.length === 2 && !others.length ? WRITTEN[p.length + parsed[i + 1].length] : undefined;
+    const next = then?.[1];
+    const skip: boolean = joined;
+    joined = !skip && !!as && !!held?.tieStart && !!next && height(next) === height(held) && !next.finger && !next.circled;
+    if (joined) {
+      top = { ...top, ...as!, length: p.length + parsed[i + 1].length, pitches: [{ ...held, tieStart: next!.tieStart }] };
+      if (held.tieArc) arcs.splice(arcs.indexOf(held.tieArc), 1);
+    }
+    if (!skip) upper += noteXml(top, staff, voice, p.pitches.length ? 'up' : undefined);
     lower += chord
       ? noteXml({ ...p, pitches: [low] }, staff, voice + 1, 'down')
       : `<forward><duration>${p.length}</duration><voice>${voice + 1}</voice>${staff ? `<staff>${staff}</staff>` : ''}</forward>`;
@@ -230,7 +268,7 @@ function measuresOf(text: string, staff: number | null, barDivisions: number, wh
       const need = i === 0 ? `cel mult ${barDivisions / DIVISIONS}` : `${barDivisions / DIVISIONS}`;
       throw new Error(`${who}, măsura ${i + first}: are ${sum / DIVISIONS} timpi, trebuie ${need}`);
     }
-    return { xml: barXml(parsed, staff), divisions: sum };
+    return { xml: barXml(parsed, staff, arcs), divisions: sum };
   });
 }
 
@@ -332,9 +370,9 @@ const SPECS: LevelSpec[] = [
           'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | C4w+F4w',
         lh:
           'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q+C4q D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
           'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q+C4q D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
           'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | ' +
           'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w+A3w',
       },
