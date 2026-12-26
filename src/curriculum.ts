@@ -302,12 +302,13 @@ const SPECS: LevelSpec[] = [
         title: 'The First Noel',
         tempo: 96,
         time: [3, 4],
+        // fingering and hand-drawn circles as on the sheet
         rh:
-          'E4e D4e | C4q. D4e E4e F4e | G4h A4e B4e | C5q B4q A4q | G4h A4e B4e | C5q B4q A4q | G4q A4q B4q | C5q G4q F4q | E4h E4e D4e | ' +
-          'C4q. D4e E4e F4e | G4h A4e B4e | C5q B4q A4q | G4h. | C5q B4q A4q | G4q A4q B4q | C5q G4q F4q | E4h rq',
+          'E4e^3 D4e | C4q. D4e E4e F4e | G4h^1o A4e B4e | C5q B4q A4q | G4h A4e B4e | C5q B4q A4q | G4q A4q B4q | C5q G4q^1 F4q^4 | E4h^3 E4e D4e | ' +
+          'C4q. D4e E4e F4e | G4h^1 A4e B4e | C5q B4q A4q | G4h. | C5q B4q A4q | G4q A4q B4q | C5q G4q F4q^4 | E4h^3 rq',
         lh:
           'rq | C3q E3q G3q | C3q G3q F3q | E3q D3q F3q | E3q G3q F3q | E3q D3q F3q | E3q F3q G3q | E3q E3q D3q | C3h rq | ' +
-          'A2q E3q C3q | B2q E3q G3q | A2q C3q E3q | B2q E3q G3q | A2q C3q E3q | B2q D3q G3q | C3q E3q G3q | C3h rq',
+          'A2q^5o! E3q^1 C3q^3 | B2q^5 E3q^2 G3q^1 | A2q^5o! C3q E3q | B2q^5 E3q^2 G3q^1 | A2q! C3q E3q | B2q^5 D3q^3 G3q^1 | C3q^5 E3q G3q | C3h rq',
       },
       {
         // "Cântați toți de bucurie" ("Joy to the World", Handel; tune Antioch), D major, 2/4, 19 bars from a printed score.
