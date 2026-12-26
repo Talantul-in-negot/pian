@@ -64,7 +64,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
     const found = timedNotes(text).find((n) => n.bar === at.bar && n.token === at.token && n.note === at.note);
     if (found) return { ...found, hand: at.hand };
     const rest = timedRests(text).find((r) => r.bar === at.bar && r.token === at.token);
-    return rest ? { ...rest, hand: at.hand, rest: true, name: 'pauză', finger: null, circled: false, marked: false } : null;
+    return rest ? { ...rest, hand: at.hand, rest: true, name: 'pauză', finger: null, circled: false, marked: false, arc: null, span: 1 } : null;
   }, [at, piece]);
   const selected = useMemo<NoteHit | null>(
     () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: picked.rest ? REST : midiOfName(picked.name) } : null),

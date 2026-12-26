@@ -171,3 +171,15 @@ describe('the number of the first bar', () => {
     expect(firstBarNumber('C4h. | D4h.', [3, 4])).toBe(1);
   });
 });
+
+describe('an arc to the next note', () => {
+  it('is kept by the other changes, and taken away again', async () => {
+    const { listNotes, setArc, setFinger, setLength, setMark } = await import('./noteInput');
+    const at = { bar: 0, token: 0, note: 0 };
+    let text = setArc('C4q D4q', at, 's');
+    text = setLength(setMark(setFinger(text, at, '2', true), at, true), at, 'e', false);
+    expect(text).toBe('C4e^2o!~s re D4q');
+    expect(listNotes(text)[0]).toMatchObject({ name: 'C4', finger: '2', circled: true, marked: true, arc: 's' });
+    expect(setArc(text, at, null)).toBe('C4e^2o! re D4q');
+  });
+});

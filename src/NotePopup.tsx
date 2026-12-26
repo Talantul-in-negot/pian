@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, firstBarNumber, type PieceSpec } from './curriculum';
-import { removeNote, removeRest, restToNote, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
+import { removeNote, removeRest, restToNote, setArc, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
 import type { Edit } from './pieceEdits';
 
 const LENGTHS: { id: Length; label: string }[] = [
@@ -103,6 +103,27 @@ export function NotePopup({ spec, note, unsaved, onApply, onClose }: Props) {
         <button className="chip" aria-pressed={note.marked} onClick={() => change((t) => setMark(t, note, !note.marked))}>
           ○ încercuiește nota
         </button>
+      </div>
+      )}
+      {!note.rest && (
+      <div className="practice-row">
+        Arc de la nota aceasta:
+        {([['s', '⌒ deasupra'], ['j', '‿ dedesubt']] as const).map(([side, label]) => (
+          <button key={side} className="chip" aria-pressed={note.arc === side} onClick={() => change((t) => setArc(t, note, note.arc === side ? null : side, note.span))}>
+            {label}
+          </button>
+        ))}
+        {note.arc && (
+          <>
+            <span>peste {note.span + 1} note</span>
+            <button className="chip" disabled={note.span <= 1} onClick={() => change((t) => setArc(t, note, note.arc, note.span - 1))}>
+              − mai scurt
+            </button>
+            <button className="chip" onClick={() => change((t) => setArc(t, note, note.arc, note.span + 1))}>
+              + mai lung
+            </button>
+          </>
+        )}
       </div>
       )}
       <div className="practice-row">

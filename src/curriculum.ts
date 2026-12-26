@@ -49,14 +49,30 @@ export interface Level {
 const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
 const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
 const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
-/** A note, optionally with the finger (1-5) to play it with after "^" (and "o" to circle the number), and "!" to circle the note: C4q^1, C4q^3o, C4q!. */
-const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5])(o?))?(!?)$/;
+/** A note, optionally with the finger (1-5) to play it with after "^" (and "o" to circle the number), "!" to circle the note, and last "~s" or "~j" for an arc above or below, to the next note, or further with a number: C4q^1, C4q^3o, C4q!, C4q~s, C4q~s3 (to the third note on). */
+const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5])(o?))?(!?)(?:~([sj])(\d*))?$/;
 /** The finger numbers inside a circle. */
 const CIRCLED = ['①', '②', '③', '④', '⑤'];
 const REST_RE = /^r([whqes])(\.?)$/;
 
+interface Pitch {
+  step: string;
+  alter: number;
+  octave: number;
+  finger?: string;
+  circled?: boolean;
+  /** An arc starting here: s = above, j = below. */
+  arc?: string;
+  /** How many notes further the arc ends (1: the next one). */
+  span?: number;
+  /** Set by linkArcs: an arc to the same pitch ties the two notes, one to another pitch is a slur. */
+  tieStop?: boolean;
+  tieStart?: 'over' | 'under';
+  slurs?: string[];
+}
+
 interface Parsed {
-  pitches: { step: string; alter: number; octave: number; finger?: string; circled?: boolean }[]; // empty = rest
+  pitches: Pitch[]; // empty = rest
   length: number; // in divisions
   type: string;
   dot: boolean;
@@ -101,23 +117,91 @@ function parseToken(token: string): Parsed {
     length = value;
     type = TYPE[len];
     dot = !!dotted;
-    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? CIRCLED[Number(note[6]) - 1] : note[6]), circled: !!note[8] });
+    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? CIRCLED[Number(note[6]) - 1] : note[6]), circled: !!note[8], arc: note[9], span: Number(note[10]) || 1 });
   }
   return { pitches, length, type, dot };
 }
 
-function noteXml(p: Parsed, staff: number | null): string {
-  const staffXml = staff ? `<voice>${staff}</voice>` : '<voice>1</voice>';
-  const tail = `<duration>${p.length}</duration>${staffXml}<type>${p.type}</type>${p.dot ? '<dot/>' : ''}${staff ? `<staff>${staff}</staff>` : ''}`;
+function noteXml(p: Parsed, staff: number | null, voice: number, stem?: 'up' | 'down'): string {
+  const tail = `<duration>${p.length}</duration><voice>${voice}</voice><type>${p.type}</type>${p.dot ? '<dot/>' : ''}${stem ? `<stem>${stem}</stem>` : ''}${staff ? `<staff>${staff}</staff>` : ''}`;
   if (p.pitches.length === 0) return `<note><rest/>${tail}</note>`;
   return p.pitches
     .map((n, i) => {
       const alter = n.alter ? `<alter>${n.alter}</alter>` : '';
       const marks = (n.finger ? `<fingering>${n.finger}</fingering>` : '') + (n.circled ? '<other-technical>circle</other-technical>' : '');
-      const finger = marks ? `<notations><technical>${marks}</technical></notations>` : '';
-      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${tail}${finger}</note>`;
+      const tie = (n.tieStop ? '<tie type="stop"/>' : '') + (n.tieStart ? '<tie type="start"/>' : '');
+      const inside =
+        (n.tieStop ? '<tied type="stop"/>' : '') +
+        (n.tieStart ? `<tied type="start" orientation="${n.tieStart}"/>` : '') +
+        (n.slurs ?? []).join('') +
+        (marks ? `<technical>${marks}</technical>` : '');
+      const notations = inside ? `<notations>${inside}</notations>` : '';
+      // <tie> comes right after <duration>
+      const body = tie ? tail.replace('</duration>', `</duration>${tie}`) : tail;
+      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${body}${notations}</note>`;
     })
     .join('');
+}
+
+const height = (p: Parsed['pitches'][number]) => p.octave * 12 + 'C D EF G A B'.indexOf(p.step) + p.alter;
+
+/**
+ * Joins every arc to the note it ends on. A short arc reaches the next chord of the same hand and is left out before a
+ * rest; a long one counts that many notes on, over rests too, and stops at the last note there is.
+ */
+function linkArcs(tokens: Parsed[], staff: number | null): void {
+  const busy: number[] = []; // for each slur number in use, the token it ends on
+  const lowestFirst = (p: Parsed) => [...p.pitches].sort((a, b) => height(a) - height(b));
+  tokens.forEach((token, i) => {
+    for (const n of token.pitches) {
+      if (!n.arc) continue;
+      const span = n.span ?? 1;
+      let end = i + 1;
+      if (span > 1) {
+        const later = tokens.map((_, k) => k).filter((k) => k > i && tokens[k].pitches.length > 0);
+        end = later[Math.min(span, later.length) - 1] ?? tokens.length;
+      }
+      const next = tokens[end];
+      if (!next?.pitches.length) continue;
+      const same = next.pitches.find((m) => height(m) === height(n));
+      if (same && end === i + 1) {
+        n.tieStart = n.arc === 's' ? 'over' : 'under';
+        same.tieStop = true;
+        continue;
+      }
+      // the bass of a chord goes on to the bass, any other note to the top
+      const to = lowestFirst(next);
+      const target = token.pitches.length > 1 && lowestFirst(token)[0] === n ? to[0] : to[to.length - 1];
+      let slot = 0;
+      while (busy[slot] !== undefined && busy[slot] > i) slot++;
+      busy[slot] = end;
+      const number = (staff === 2 ? 7 : 1) + slot;
+      (n.slurs ??= []).push(`<slur type="start" number="${number}" placement="${n.arc === 's' ? 'above' : 'below'}"/>`);
+      (target.slurs ??= []).unshift(`<slur type="stop" number="${number}"/>`);
+    }
+  });
+}
+
+/**
+ * The notes of one bar of a hand. A bar with notes struck together is written as two voices, as on a hymn sheet:
+ * the lowest note of each chord with the stem down, everything else with the stem up.
+ */
+function barXml(parsed: Parsed[], staff: number | null): string {
+  const voice = staff === 2 ? 5 : 1;
+  if (!parsed.some((p) => p.pitches.length > 1)) return parsed.map((p) => noteXml(p, staff, voice)).join('');
+  let upper = '';
+  let lower = '';
+  let total = 0;
+  for (const p of parsed) {
+    const [low, ...rest] = [...p.pitches].sort((a, b) => height(a) - height(b));
+    const chord = rest.length > 0;
+    upper += noteXml(chord ? { ...p, pitches: rest } : p, staff, voice, p.pitches.length ? 'up' : undefined);
+    lower += chord
+      ? noteXml({ ...p, pitches: [low] }, staff, voice + 1, 'down')
+      : `<forward><duration>${p.length}</duration><voice>${voice + 1}</voice>${staff ? `<staff>${staff}</staff>` : ''}</forward>`;
+    total += p.length;
+  }
+  return `${upper}<backup><duration>${total}</duration></backup>${lower}`;
 }
 
 interface Bar {
@@ -128,9 +212,9 @@ interface Bar {
 /** The first bar may be shorter than the others (an anacrusis, or pickup); every other bar must be full. */
 function measuresOf(text: string, staff: number | null, barDivisions: number, who: string): Bar[] {
   let first = 1; // the printed number of the first bar: 0 for a pickup
-  return text.split('|').map((bar, i) => {
-    const tokens = bar.trim().split(/\s+/).filter(Boolean);
-    const parsed = tokens.map(parseToken);
+  const all = text.split('|').map((bar) => bar.trim().split(/\s+/).filter(Boolean).map(parseToken));
+  linkArcs(all.flat(), staff); // across bar lines too
+  return all.map((parsed, i) => {
     const sum = parsed.reduce((s, p) => s + p.length, 0);
     const fits = i === 0 ? sum > 0 && sum <= barDivisions : sum === barDivisions;
     if (i === 0 && sum < barDivisions) first = 0;
@@ -138,7 +222,7 @@ function measuresOf(text: string, staff: number | null, barDivisions: number, wh
       const need = i === 0 ? `cel mult ${barDivisions / DIVISIONS}` : `${barDivisions / DIVISIONS}`;
       throw new Error(`${who}, măsura ${i + first}: are ${sum / DIVISIONS} timpi, trebuie ${need}`);
     }
-    return { xml: parsed.map((p) => noteXml(p, staff)).join(''), divisions: sum };
+    return { xml: barXml(parsed, staff), divisions: sum };
   });
 }
 

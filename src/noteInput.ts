@@ -78,7 +78,16 @@ export interface NoteRef {
   circled: boolean;
   /** A circle around the note itself. */
   marked: boolean;
+  /** An arc to a later note: above, below or none; and how many notes further it ends. */
+  arc: Arc | null;
+  span: number;
 }
+
+export type Arc = 's' | 'j';
+
+const ARC = /~([sj])(\d*)$/;
+/** A note of the notation without its arc, and the arc's text. */
+const splitArc = (part: string) => [part.replace(ARC, ''), ARC.exec(part)?.[0] ?? ''] as const;
 
 /** Every note of a hand's text (rests left out), bar by bar. */
 export function listNotes(text: string): NoteRef[] {
@@ -86,9 +95,10 @@ export function listNotes(text: string): NoteRef[] {
     b.split(/\s+/).flatMap((tok, token) =>
       tok.startsWith('r')
         ? []
-        : tok.split('+').map((part, note) => {
+        : tok.split('+').map((whole, note) => {
+            const [part, arc] = splitArc(whole);
             const f = /\^([1-5])(o?)!?$/.exec(part);
-            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!') };
+            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!'), arc: (arc[1] || null) as Arc | null, span: Number(arc.slice(2)) || 1 };
           }),
     ),
   );
@@ -107,11 +117,12 @@ export function setFinger(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'not
                 ? tok
                 : tok
                     .split('+')
-                    .map((part, note) => {
-                      if (note !== at.note) return part;
+                    .map((whole, note) => {
+                      if (note !== at.note) return whole;
+                      const [part, arc] = splitArc(whole);
                       const mark = part.endsWith('!') ? '!' : '';
                       const plain = part.replace(/(\^[1-5]o?)?!?$/, '');
-                      return (finger ? `${plain}^${finger}${circled ? 'o' : ''}` : plain) + mark;
+                      return (finger ? `${plain}^${finger}${circled ? 'o' : ''}` : plain) + mark + arc;
                     })
                     .join('+'),
             )
@@ -133,12 +144,25 @@ export function setMark(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'
                 ? tok
                 : tok
                     .split('+')
-                    .map((part, note) => (note === at.note ? part.replace(/!$/, '') + (on ? '!' : '') : part))
+                    .map((whole, note) => {
+                      if (note !== at.note) return whole;
+                      const [part, arc] = splitArc(whole);
+                      return part.replace(/!$/, '') + (on ? '!' : '') + arc;
+                    })
                     .join('+'),
             )
             .join(' '),
     )
     .join(' | ');
+}
+
+/** Draw an arc from one note to the one `span` notes further, above or below; null takes it away. */
+export function setArc(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'>, arc: Arc | null, span = 1): string {
+  const all = bars(text).map((b) => b.split(/\s+/));
+  const parts = all[at.bar][at.token].split('+');
+  parts[at.note] = splitArc(parts[at.note])[0] + (arc ? `~${arc}${span > 1 ? span : ''}` : '');
+  all[at.bar][at.token] = parts.join('+');
+  return all.map((b) => b.join(' ')).join(' | ');
 }
 
 /** Where a note is in a hand's text. */
@@ -188,7 +212,7 @@ export function setLength(text: string, at: At, length: Length, dotted: boolean)
     ? `r${to}`
     : bar[at.token]
         .split('+')
-        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, to))
+        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?(~[sj]\d*)?$)/, to))
         .join('+');
   let diff = tokenBeats(bar[at.token]) - tokenBeats(changed);
   let next = at.token + 1;
@@ -270,7 +294,7 @@ export function removeRest(text: string, at: At): string {
           ? `r${length}${dot}`
           : prev
               .split('+')
-              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?$)/, `${length}${dot}`))
+              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?(~[sj]\d*)?$)/, `${length}${dot}`))
               .join('+');
         if (!(dot && length === 's') && Math.abs(tokenBeats(longer) - total) < 1e-9) {
           bar.splice(at.token - 1, 2, longer);
