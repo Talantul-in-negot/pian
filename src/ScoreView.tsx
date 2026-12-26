@@ -118,6 +118,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
         const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay');
         if (cancelled) return;
         osmd = new OpenSheetMusicDisplay(el, { autoResize: false, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above', newSystemFromXML: true });
+        osmd.EngravingRules.SlurPlacementAtStems = true; // an arc clears the beam of eighths instead of cutting it
         await osmd.load(shownXml);
         if (cancelled) return;
         const rows = (shownXml.match(/new-system="yes"/g)?.length ?? 0) + 1;
