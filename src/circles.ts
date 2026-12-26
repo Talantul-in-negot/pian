@@ -1,4 +1,5 @@
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
+import type { Arc } from './curriculum';
 import type { ScoreNote } from './score';
 
 const CLASS = 'note-circle';
@@ -108,6 +109,74 @@ export function circleNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: Sco
     for (const group of joinNeighbours(drawn)) oval(group.flatMap((n) => [n.head.el, ...n.head.rest]), CLASS, '#c0392b', 2.5);
   }
   if (blue) for (const head of heads) if (hitKey(head) === hitKey(selected!)) oval([head.el], 'note-selected', '#1f6feb', 3);
+}
+
+/** The arcs written in a piece's MusicXML by buildPieceXml. */
+export function arcsIn(xml: string): Arc[] {
+  const found = /<!--arcs:(.*?)-->/.exec(xml);
+  try {
+    return found ? (JSON.parse(found[1]) as Arc[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A thin crescent from one point to another, bulging past `peak` (up when `dir` is -1, down when 1). */
+function crescent(svg: SVGSVGElement, x1: number, y1: number, x2: number, y2: number, peak: number, dir: number): void {
+  // the middle of a cubic is 1/8 of each end and 3/4 of the control height
+  const c = (peak - 0.125 * (y1 + y2)) / 0.75;
+  const inset = (x2 - x1) * 0.2;
+  const curve = (cy: number) => `C ${x1 + inset} ${cy}, ${x2 - inset} ${cy}`;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('class', 'note-arc');
+  path.setAttribute('d', `M ${x1} ${y1} ${curve(c)}, ${x2} ${y2} C ${x2 - inset} ${c - dir * 3}, ${x1 + inset} ${c - dir * 3}, ${x1} ${y1} Z`);
+  path.setAttribute('fill', '#000');
+  path.setAttribute('stroke', '#000');
+  path.setAttribute('stroke-width', '0.6');
+  svg.appendChild(path);
+}
+
+/** Draw the arcs over (or under) everything between their two notes: heads, stems and beams. */
+export function drawArcs(el: Element, osmd: OpenSheetMusicDisplay, arcs: Arc[]): void {
+  if (arcs.length === 0 || el.querySelector('.note-arc')) return;
+  const heads = noteHeads(osmd);
+  const byKey = new Map(heads.map((h) => [hitKey(h), h]));
+  const box = (h: Head) => {
+    const all = [h.el, ...h.rest].map((p) => p.getBBox()).filter((b) => b.width > 0 || b.height > 0);
+    return {
+      head: h.el.getBBox(),
+      top: Math.min(...all.map((b) => b.y)),
+      bottom: Math.max(...all.map((b) => b.y + b.height)),
+    };
+  };
+  for (const arc of arcs) {
+    const a = byKey.get(hitKey({ beat: arc.from, staff: arc.staff, midi: arc.fromMidi }));
+    const b = byKey.get(hitKey({ beat: arc.to, staff: arc.staff, midi: arc.toMidi }));
+    const svg = a?.el.ownerSVGElement;
+    if (!a || !b || !svg) continue;
+    const dir = arc.above ? -1 : 1;
+    const from = box(a);
+    const to = box(b);
+    const centre = (r: DOMRect) => r.x + r.width / 2;
+    const edge = (n: ReturnType<typeof box>) => (arc.above ? n.top - 3 : n.bottom + 3);
+    const further = (values: number[]) => (arc.above ? Math.min(...values) : Math.max(...values));
+    const [x1, y1, x2, y2] = [centre(from.head), edge(from), centre(to.head), edge(to)];
+    // the notes of this staff that stand in the arc's way, row by row
+    const under = heads.filter((h) => h.midi !== REST && h.staff === arc.staff && h.beat >= arc.from - 1e-3 && h.beat <= arc.to + 1e-3).map(box);
+    const peakOf = (row: ReturnType<typeof box>[], ends: number[]) => further([...ends, ...row.map(edge)]) + dir * 7;
+    const sameRow = (n: ReturnType<typeof box>, y: number) => Math.abs(edge(n) - y) < 80;
+    if (x2 > x1 && Math.abs(y2 - y1) < 80) {
+      crescent(svg, x1, y1, x2, y2, peakOf(under, [y1, y2]), dir);
+    } else {
+      // the two notes are on different rows: half an arc at the end of one and half at the start of the other
+      const first = under.filter((n) => sameRow(n, y1));
+      const last = under.filter((n) => sameRow(n, y2));
+      const right = Math.max(x1, ...first.map((n) => centre(n.head))) + 22;
+      const left = Math.min(x2, ...last.map((n) => centre(n.head))) - 22;
+      crescent(svg, x1, y1, right, y1, peakOf(first, [y1]), dir);
+      crescent(svg, left, y2, x2, y2, peakOf(last, [y2]), dir);
+    }
+  }
 }
 
 /** Circle the key signature wherever it is drawn (the start of each row, both staves). */

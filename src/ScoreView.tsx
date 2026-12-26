@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { addNoteNames } from './scoreNames';
-import { circleKeys, circleNotes, noteHeads, type NoteHit } from './circles';
+import { arcsIn, circleKeys, circleNotes, drawArcs, noteHeads, type NoteHit } from './circles';
 import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
@@ -50,6 +50,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   }, [xml]);
 
   const circledKey = xml.includes('<!--circled-key-->');
+  const arcs = useMemo(() => arcsIn(xml), [xml]);
   const printedRows = xml.includes('new-system="yes"');
 
   useEffect(() => {
@@ -70,13 +71,14 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
     if (highlightBeat != null) setNear(true);
   }, [highlightBeat]);
 
-  // draw the circles after the score, and again whenever the renderer redraws it (a resize does)
+  // draw the circles and arcs after the score, and again whenever the renderer redraws it (a resize does)
   useEffect(() => {
     const el = container.current;
     const osmd = osmdRef.current;
-    if (!el || !osmd || state !== 'ready' || (circled.length === 0 && !selected && !circledKey)) return;
+    if (!el || !osmd || state !== 'ready' || (circled.length === 0 && !selected && !circledKey && arcs.length === 0)) return;
     el.querySelectorAll('.note-selected').forEach((n) => n.remove()); // the picked note may have changed
     const draw = () => {
+      drawArcs(el, osmd, arcs);
       circleNotes(el, osmd, circled, selected);
       if (circledKey) circleKeys(el, osmd);
     };
@@ -84,7 +86,7 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
     const watch = new MutationObserver(draw);
     watch.observe(el, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [state, circled, circledKey, selected]);
+  }, [state, circled, circledKey, arcs, selected]);
 
   /** The note head nearest to a click, within a finger's width. */
   function pick(e: React.MouseEvent) {

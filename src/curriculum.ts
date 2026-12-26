@@ -65,10 +65,9 @@ interface Pitch {
   arc?: string;
   /** How many notes further the arc ends (1: the next one). */
   span?: number;
-  /** Set by linkArcs: an arc to the same pitch ties the two notes, one to another pitch is a slur. */
+  /** Set by linkArcs: a short arc to the same pitch ties the two notes, which are then struck once. */
   tieStop?: boolean;
-  tieStart?: 'over' | 'under';
-  slurs?: string[];
+  tieStart?: boolean;
 }
 
 interface Parsed {
@@ -130,12 +129,8 @@ function noteXml(p: Parsed, staff: number | null, voice: number, stem?: 'up' | '
       const alter = n.alter ? `<alter>${n.alter}</alter>` : '';
       const marks = (n.finger ? `<fingering>${n.finger}</fingering>` : '') + (n.circled ? '<other-technical>circle</other-technical>' : '');
       const tie = (n.tieStop ? '<tie type="stop"/>' : '') + (n.tieStart ? '<tie type="start"/>' : '');
-      const inside =
-        (n.tieStop ? '<tied type="stop"/>' : '') +
-        (n.tieStart ? `<tied type="start" orientation="${n.tieStart}"/>` : '') +
-        (n.slurs ?? []).join('') +
-        (marks ? `<technical>${marks}</technical>` : '');
-      const notations = inside ? `<notations>${inside}</notations>` : '';
+      // the arcs themselves are drawn by the app (circles.ts): the renderer puts them badly where there are two voices
+      const notations = marks ? `<notations><technical>${marks}</technical></notations>` : '';
       // <tie> comes right after <duration>
       const body = tie ? tail.replace('</duration>', `</duration>${tie}`) : tail;
       return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${body}${notations}</note>`;
@@ -145,13 +140,27 @@ function noteXml(p: Parsed, staff: number | null, voice: number, stem?: 'up' | '
 
 const height = (p: Parsed['pitches'][number]) => p.octave * 12 + 'C D EF G A B'.indexOf(p.step) + p.alter;
 
+/** An arc to be drawn: where it starts and ends (beat of the piece, staff, MIDI note) and on which side. */
+export interface Arc {
+  from: number;
+  to: number;
+  staff: number;
+  fromMidi: number;
+  toMidi: number;
+  above: boolean;
+}
+
 /**
- * Joins every arc to the note it ends on. A short arc reaches the next chord of the same hand and is left out before a
+ * Finds the note every arc ends on. A short arc reaches the next chord of the same hand and is left out before a
  * rest; a long one counts that many notes on, over rests too, and stops at the last note there is.
  */
-function linkArcs(tokens: Parsed[], staff: number | null): void {
-  const busy: number[] = []; // for each slur number in use, the token it ends on
+function linkArcs(tokens: Parsed[], staff: number | null, arcs: Arc[]): void {
   const lowestFirst = (p: Parsed) => [...p.pitches].sort((a, b) => height(a) - height(b));
+  const beats: number[] = [];
+  tokens.reduce((at, t, i) => {
+    beats[i] = at / DIVISIONS;
+    return at + t.length;
+  }, 0);
   tokens.forEach((token, i) => {
     for (const n of token.pitches) {
       if (!n.arc) continue;
@@ -163,24 +172,23 @@ function linkArcs(tokens: Parsed[], staff: number | null): void {
       }
       const next = tokens[end];
       if (!next?.pitches.length) continue;
-      const same = next.pitches.find((m) => height(m) === height(n));
-      if (same && end === i + 1) {
-        n.tieStart = n.arc === 's' ? 'over' : 'under';
-        same.tieStop = true;
-        continue;
-      }
-      // the bass of a chord goes on to the bass, any other note to the top
+      // in a chord the bass goes on to the bass and any other note to the top; a lone note prefers its own pitch
       const to = lowestFirst(next);
-      const target = token.pitches.length > 1 && lowestFirst(token)[0] === n ? to[0] : to[to.length - 1];
-      let slot = 0;
-      while (busy[slot] !== undefined && busy[slot] > i) slot++;
-      busy[slot] = end;
-      const number = (staff === 2 ? 7 : 1) + slot;
-      (n.slurs ??= []).push(`<slur type="start" number="${number}" placement="${n.arc === 's' ? 'above' : 'below'}"/>`);
-      (target.slurs ??= []).unshift(`<slur type="stop" number="${number}"/>`);
+      const bass = token.pitches.length > 1 && lowestFirst(token)[0] === n;
+      const own = token.pitches.length === 1 ? to.find((m) => height(m) === height(n)) : undefined;
+      const target = own ?? (bass ? to[0] : to[to.length - 1]);
+      const same = height(target) === height(n);
+      if (same && end === i + 1) {
+        n.tieStart = true;
+        target.tieStop = true;
+      }
+      arcs.push({ from: beats[i], to: beats[end], staff: staff ?? 1, fromMidi: midiOf(n), toMidi: midiOf(target), above: n.arc === 's' });
     }
   });
 }
+
+/** The MIDI number of a written pitch (C4 = 60). */
+const midiOf = (p: Pitch) => 12 * (p.octave + 1) + 'C D EF G A B'.indexOf(p.step) + p.alter;
 
 /**
  * The notes of one bar of a hand. A bar with notes struck together is written as two voices, as on a hymn sheet:
@@ -210,10 +218,10 @@ interface Bar {
 }
 
 /** The first bar may be shorter than the others (an anacrusis, or pickup); every other bar must be full. */
-function measuresOf(text: string, staff: number | null, barDivisions: number, who: string): Bar[] {
+function measuresOf(text: string, staff: number | null, barDivisions: number, who: string, arcs: Arc[]): Bar[] {
   let first = 1; // the printed number of the first bar: 0 for a pickup
   const all = text.split('|').map((bar) => bar.trim().split(/\s+/).filter(Boolean).map(parseToken));
-  linkArcs(all.flat(), staff); // across bar lines too
+  linkArcs(all.flat(), staff, arcs); // across bar lines too
   return all.map((parsed, i) => {
     const sum = parsed.reduce((s, p) => s + p.length, 0);
     const fits = i === 0 ? sum > 0 && sum <= barDivisions : sum === barDivisions;
@@ -232,15 +240,16 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export function buildPieceXml(spec: PieceSpec): string {
   const [beats, unit] = spec.time ?? [4, 4];
   const barDivisions = ((beats * 4) / unit) * DIVISIONS;
-  const rh = measuresOf(spec.rh, spec.lh ? 1 : null, barDivisions, `${spec.id} (dreapta)`);
-  const lh = spec.lh ? measuresOf(spec.lh, 2, barDivisions, `${spec.id} (stânga)`) : null;
+  const arcs: Arc[] = [];
+  const rh = measuresOf(spec.rh, spec.lh ? 1 : null, barDivisions, `${spec.id} (dreapta)`, arcs);
+  const lh = spec.lh ? measuresOf(spec.lh, 2, barDivisions, `${spec.id} (stânga)`, arcs) : null;
   if (lh && lh.length !== rh.length) throw new Error(`${spec.id}: mâna stângă are alt număr de măsuri decât dreapta`);
 
   const clefs = lh
     ? '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'
     : '<clef><sign>G</sign><line>2</line></clef>';
   const first =
-    `<attributes><divisions>${DIVISIONS}</divisions><key><fifths>${spec.fifths ?? 0}</fifths></key>${spec.circledKey ? '<!--circled-key-->' : ''}` +
+    `<attributes><divisions>${DIVISIONS}</divisions><key><fifths>${spec.fifths ?? 0}</fifths></key>${spec.circledKey ? '<!--circled-key-->' : ''}${arcs.length ? `<!--arcs:${JSON.stringify(arcs)}-->` : ''}` +
     `<time><beats>${beats}</beats><beat-type>${unit}</beat-type></time>${clefs}</attributes>` +
     `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>` +
     `<per-minute>${spec.tempo}</per-minute></metronome></direction-type><sound tempo="${spec.tempo}"/></direction>`;
