@@ -197,12 +197,25 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
     }
   }, [highlightBeat, state]);
 
+  // before printing (the button, or Ctrl+P): the whole score goes on one sheet, unless that would make it too small to read
+  useEffect(() => {
+    const fit = () => {
+      const box = container.current?.querySelector('svg')?.getBoundingClientRect();
+      container.current?.classList.toggle('one-sheet', !!box && box.height < box.width * 2.3);
+    };
+    window.addEventListener('beforeprint', fit);
+    return () => window.removeEventListener('beforeprint', fit);
+  }, []);
+
   return (
     <div>
       <label>
         <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> arată numele notelor
         (Do, Re, Mi…)
       </label>
+      <button type="button" className="secondary print-button" disabled={state !== 'ready'} onClick={() => window.print()}>
+        Tipărește partitura
+      </button>
       {state === 'loading' && <p className="msg">Se desenează partitura…</p>}
       {state === 'error' && <p className="msg error">Nu am putut desena partitura. Notele au fost totuși citite.</p>}
       {printedRows && <p className="hint swipe-hint">Glisează partitura la stânga sau la dreapta ca s-o vezi toată.</p>}

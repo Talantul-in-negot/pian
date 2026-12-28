@@ -135,3 +135,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid #b9ccb4;
   border-radius: 8px;
 }
+
+.print-button { margin-left: 12px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  :root { background: #fff; }
+  /* only the score and what holds it */
+  body *:not(:has(.score-canvas)):not(.score-canvas):not(.score-canvas *) { display: none !important; }
+  body *:has(.score-canvas), .score-canvas, .score-canvas > div { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; min-width: 0 !important; max-width: none !important; width: auto !important; min-height: 0 !important; }
+  .score-canvas svg { width: 100% !important; height: auto !important; }
+  .score-canvas .one-sheet svg { max-height: 275mm; }
+  .score-canvas .note-selected { display: none; }
+}
