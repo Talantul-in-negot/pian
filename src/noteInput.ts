@@ -97,8 +97,8 @@ export function listNotes(text: string): NoteRef[] {
         ? []
         : tok.split('+').map((whole, note) => {
             const [part, arc] = splitArc(whole);
-            const f = /\^([1-5])(o?)!?$/.exec(part);
-            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!'), arc: (arc[1] || null) as Arc | null, span: Number(arc.slice(2)) || 1 };
+            const f = /\^([1-5]{1,2})(o?)!?$/.exec(part);
+            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]{1,2}o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!'), arc: (arc[1] || null) as Arc | null, span: Number(arc.slice(2)) || 1 };
           }),
     ),
   );
@@ -121,7 +121,7 @@ export function setFinger(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'not
                       if (note !== at.note) return whole;
                       const [part, arc] = splitArc(whole);
                       const mark = part.endsWith('!') ? '!' : '';
-                      const plain = part.replace(/(\^[1-5]o?)?!?$/, '');
+                      const plain = part.replace(/(\^[1-5]{1,2}o?)?!?$/, '');
                       return (finger ? `${plain}^${finger}${circled ? 'o' : ''}` : plain) + mark + arc;
                     })
                     .join('+'),
@@ -154,6 +154,21 @@ export function setMark(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'
             .join(' '),
     )
     .join(' | ');
+}
+
+/**
+ * Circle every note starting from `from` and before `before`, in each of the hands given; if all of them are circled
+ * already, take the circles away.
+ */
+export function markSection(hands: string[], from: number, before: number): string[] {
+  const inside = hands.map((text) => timedNotes(text).filter((n) => n.start >= from - 1e-3 && n.start < before - 1e-3));
+  const on = !inside.every((notes) => notes.every((n) => n.marked));
+  return hands.map((text, i) => inside[i].reduce((t, n) => setMark(t, n, on), text));
+}
+
+/** The beat of the next note or rest after this one in a hand; Infinity at the end. */
+export function nextBeat(text: string, beat: number): number {
+  return Math.min(...[...timedNotes(text), ...timedRests(text)].map((n) => n.start).filter((start) => start > beat + 1e-3));
 }
 
 /** Draw an arc from one note to the one `span` notes further, above or below; null takes it away. */
@@ -212,7 +227,7 @@ export function setLength(text: string, at: At, length: Length, dotted: boolean)
     ? `r${to}`
     : bar[at.token]
         .split('+')
-        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?(~[sj]\d*)?$)/, to))
+        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?(~[sj]\d*)?$)/, to))
         .join('+');
   let diff = tokenBeats(bar[at.token]) - tokenBeats(changed);
   let next = at.token + 1;
@@ -294,7 +309,7 @@ export function removeRest(text: string, at: At): string {
           ? `r${length}${dot}`
           : prev
               .split('+')
-              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]o?)?!?(~[sj]\d*)?$)/, `${length}${dot}`))
+              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?(~[sj]\d*)?$)/, `${length}${dot}`))
               .join('+');
         if (!(dot && length === 's') && Math.abs(tokenBeats(longer) - total) < 1e-9) {
           bar.splice(at.token - 1, 2, longer);

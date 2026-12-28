@@ -72,7 +72,7 @@ export function noteHeads(osmd: OpenSheetMusicDisplay): Head[] {
 }
 
 /** Draw an oval around the given elements together (a whole note: head, stem and flag); `className` tells the ovals apart. */
-function oval(parts: SVGGraphicsElement[], className: string, color: string, pad: number): void {
+function oval(parts: SVGGraphicsElement[], className: string, color: string, pad: number, both = false): void {
   const parent = parts[0]?.parentNode;
   if (!parent) return;
   const boxes = parts.map((p) => p.getBBox()).filter((b) => b.width > 0 || b.height > 0);
@@ -81,13 +81,24 @@ function oval(parts: SVGGraphicsElement[], className: string, color: string, pad
   const right = Math.max(...boxes.map((b) => b.x + b.width));
   const top = Math.min(...boxes.map((b) => b.y));
   const bottom = Math.max(...boxes.map((b) => b.y + b.height));
-  const oval = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+  // a long section gets a loop with straight sides: an ellipse that long would run far past its ends
+  const long = both || right - left > 2 * (bottom - top);
+  const oval = document.createElementNS('http://www.w3.org/2000/svg', long ? 'rect' : 'ellipse');
   oval.setAttribute('class', className);
-  oval.setAttribute('cx', String((left + right) / 2));
-  oval.setAttribute('cy', String((top + bottom) / 2));
-  // an ellipse has to be wider than its contents to clear their corners
-  oval.setAttribute('rx', String(((right - left) / 2) * 1.25 + pad));
-  oval.setAttribute('ry', String(((bottom - top) / 2) * 1.12 + pad));
+  if (long) {
+    const around = pad + 5;
+    oval.setAttribute('x', String(left - around));
+    oval.setAttribute('y', String(top - around));
+    oval.setAttribute('width', String(right - left + 2 * around));
+    oval.setAttribute('height', String(bottom - top + 2 * around));
+    oval.setAttribute('rx', String(Math.min(both ? 40 : 22, (bottom - top) / 2 + around)));
+  } else {
+    oval.setAttribute('cx', String((left + right) / 2));
+    oval.setAttribute('cy', String((top + bottom) / 2));
+    // an ellipse has to be wider than its contents to clear their corners
+    oval.setAttribute('rx', String(((right - left) / 2) * 1.25 + pad));
+    oval.setAttribute('ry', String(((bottom - top) / 2) * 1.12 + pad));
+  }
   oval.setAttribute('fill', 'none');
   oval.setAttribute('stroke', color);
   oval.setAttribute('stroke-width', '1.6');
@@ -106,7 +117,10 @@ export function circleNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: Sco
       const head = byKey.get(hitKey({ beat: n.start, staff: n.staff, midi: n.midi }));
       return head ? [{ ...n, head, x: head.el.getBBox().x, y: head.el.getBBox().y }] : [];
     });
-    for (const group of joinNeighbours(drawn)) oval(group.flatMap((n) => [n.head.el, ...n.head.rest]), CLASS, '#c0392b', 2.5);
+    for (const group of joinHands(joinNeighbours(drawn))) {
+      const both = group.some((n) => n.staff !== group[0].staff);
+      oval(group.flatMap((n) => [n.head.el, ...n.head.rest]), CLASS, '#c0392b', 2.5, both);
+    }
   }
   if (blue) for (const head of heads) if (hitKey(head) === hitKey(selected!)) oval([head.el], 'note-selected', '#1f6feb', 3);
 }
@@ -232,6 +246,30 @@ export function joinNeighbours<T extends { start: number; duration: number; staf
     else groups.push([note]);
   }
   return groups;
+}
+
+/** A section circled in both hands (more than one beat, starting and ending together) gets one loop around the two. */
+export function joinHands<T extends { start: number; duration: number; staff: number }>(groups: T[][]): T[][] {
+  const span = (g: T[]) => {
+    const from = Math.min(...g.map((n) => n.start));
+    const to = Math.max(...g.map((n) => n.start + n.duration));
+    return g.some((n) => n.start > from + 1e-3) ? `${from.toFixed(2)}:${to.toFixed(2)}` : null;
+  };
+  const out: T[][] = [];
+  const waiting = new Map<string, T[]>();
+  for (const group of groups) {
+    const key = span(group);
+    const partner = key ? waiting.get(key) : undefined;
+    if (partner && partner[0].staff !== group[0].staff) {
+      partner.push(...group);
+      waiting.delete(key!);
+      continue;
+    }
+    const own = [...group];
+    out.push(own);
+    if (key) waiting.set(key, own);
+  }
+  return out;
 }
 
 /**

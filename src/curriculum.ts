@@ -57,8 +57,8 @@ const WRITTEN: Record<number, { type: string; dot: boolean }> = {
 const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
 const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
 const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
-/** A note, optionally with the finger (1-5) to play it with after "^" (and "o" to circle the number), "!" to circle the note, and last "~s" or "~j" for an arc above or below, to the next note, or further with a number: C4q^1, C4q^3o, C4q!, C4q~s, C4q~s3 (to the third note on). */
-const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5])(o?))?(!?)(?:~([sj])(\d*))?$/;
+/** A note, optionally with the finger (1-5) to play it with after "^" (two digits stand one above the other; "o" circles them), "!" to circle the note, and last "~s" or "~j" for an arc above or below, to the next note, or further with a number: C4q^1, C4q^3o, C4q!, C4q~s, C4q~s3 (to the third note on). */
+const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5]{1,2})(o?))?(!?)(?:~([sj])(\d*))?$/;
 /** The finger numbers inside a circle. */
 const CIRCLED = ['①', '②', '③', '④', '⑤'];
 const REST_RE = /^r([whqes])(\.?)$/;
@@ -126,7 +126,7 @@ function parseToken(token: string): Parsed {
     length = value;
     type = TYPE[len];
     dot = !!dotted;
-    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? CIRCLED[Number(note[6]) - 1] : note[6]), circled: !!note[8], arc: note[9], span: Number(note[10]) || 1 });
+    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? [...note[6]].map((d) => CIRCLED[Number(d) - 1]).join('') : note[6]), circled: !!note[8], arc: note[9], span: Number(note[10]) || 1 });
   }
   return { pitches, length, type, dot };
 }
@@ -137,7 +137,7 @@ function noteXml(p: Parsed, staff: number | null, voice: number, stem?: 'up' | '
   return p.pitches
     .map((n, i) => {
       const alter = n.alter ? `<alter>${n.alter}</alter>` : '';
-      const marks = (n.finger ? `<fingering>${n.finger}</fingering>` : '') + (n.circled ? '<other-technical>circle</other-technical>' : '');
+      const marks = [...(n.finger ?? '')].map((f) => `<fingering>${f}</fingering>`).join('') + (n.circled ? '<other-technical>circle</other-technical>' : '');
       const tie = (n.tieStop ? '<tie type="stop"/>' : '') + (n.tieStart ? '<tie type="start"/>' : '');
       // the arcs themselves are drawn by the app (circles.ts): the renderer puts them badly where there are two voices
       const notations = marks ? `<notations><technical>${marks}</technical></notations>` : '';

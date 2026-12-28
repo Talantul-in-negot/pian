@@ -18,12 +18,19 @@ interface Props {
   note: Picked;
   /** The editor holds text that is not applied: a change from here would throw it away. */
   unsaved: boolean;
+  /** Waiting for the click on the last note of a section to circle. */
+  choosingEnd: boolean;
+  /** Circle a section on both staves, not only in this hand. */
+  bothHands: boolean;
+  onBothHands: (on: boolean) => void;
+  onCircleBar: () => void;
+  onChooseEnd: (on: boolean) => void;
   onApply: (edit: Edit) => void;
   onClose: () => void;
 }
 
 /** The note clicked on the score: its finger, length, pitch and circle, each shown on the score as soon as it is chosen. */
-export function NotePopup({ spec, note, unsaved, onApply, onClose }: Props) {
+export function NotePopup({ spec, note, unsaved, choosingEnd, bothHands, onBothHands, onCircleBar, onChooseEnd, onApply, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -90,7 +97,7 @@ export function NotePopup({ spec, note, unsaved, onApply, onClose }: Props) {
       <div className="practice-row">
         Degetul:
         {['1', '2', '3', '4', '5'].map((f) => (
-          <button key={f} className="chip" aria-pressed={note.finger === f} onClick={() => change((t) => setFinger(t, note, f, note.circled))}>
+          <button key={f} className="chip" aria-pressed={note.finger?.[0] === f} onClick={() => change((t) => setFinger(t, note, f + (note.finger?.slice(1) ?? ''), note.circled))}>
             {f}
           </button>
         ))}
@@ -100,9 +107,40 @@ export function NotePopup({ spec, note, unsaved, onApply, onClose }: Props) {
         <button className="chip" disabled={!note.finger} onClick={() => change((t) => setFinger(t, note, null))}>
           șterge cifra
         </button>
+        {note.finger && (
+          <>
+            <span>și dedesubt:</span>
+            {['1', '2', '3', '4', '5'].map((f) => (
+              <button
+                key={f}
+                className="chip"
+                aria-label={`al doilea deget ${f}`}
+                aria-pressed={note.finger![1] === f}
+                onClick={() => change((t) => setFinger(t, note, note.finger![0] + (note.finger![1] === f ? '' : f), note.circled))}
+              >
+                {f}
+              </button>
+            ))}
+          </>
+        )}
         <button className="chip" aria-pressed={note.marked} onClick={() => change((t) => setMark(t, note, !note.marked))}>
           ○ încercuiește nota
         </button>
+      </div>
+      )}
+      {!note.rest && (
+      <div className="practice-row">
+        Mai multe note:
+        <button className="chip" onClick={() => (unsaved ? change((t) => t) : onCircleBar())}>
+          ○ toată măsura
+        </button>
+        <button className="chip" aria-pressed={choosingEnd} onClick={() => onChooseEnd(!choosingEnd)}>
+          ○ de aici până la…
+        </button>
+        <button className="chip" aria-pressed={bothHands} onClick={() => onBothHands(!bothHands)}>
+          sus și jos
+        </button>
+        {choosingEnd && <span>acum apasă pe ultima notă din secțiune</span>}
       </div>
       )}
       {!note.rest && (

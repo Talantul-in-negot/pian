@@ -3,7 +3,7 @@ import { LEVELS, PATH, pieceById, type Piece } from './curriculum';
 import { PieceEditor } from './PieceEditor';
 import { loadEdits, saveEdits, withEdit, type Edit, type Edits } from './pieceEdits';
 import { NotePopup, type Picked } from './NotePopup';
-import { midiOfName, timedNotes, timedRests } from './noteInput';
+import { midiOfName, timedNotes, timedRests, markSection, nextBeat } from './noteInput';
 import { REST, type NoteHit } from './circles';
 import { PieceHistory } from './PieceHistory';
 import { PracticeArea } from './PracticeArea';
@@ -58,6 +58,8 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
 
   // the note clicked on the score, by its place in the hand's text (so it stays picked while it is being changed)
   const [at, setAt] = useState<{ hand: 'rh' | 'lh'; bar: number; token: number; note: number } | null>(null);
+  const [rangeFrom, setRangeFrom] = useState<number | null>(null); // the beat a section to circle starts on
+  const [bothHands, setBothHands] = useState(false);
   const picked = useMemo<Picked | null>(() => {
     if (!at) return null;
     const text = (at.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '';
@@ -70,8 +72,21 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
     () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: picked.rest ? REST : midiOfName(picked.name) } : null),
     [picked],
   );
+  const closeNote = () => {
+    setAt(null);
+    setRangeFrom(null);
+  };
   const pickNote = (hit: NoteHit | null) => {
-    if (!hit) return setAt(null);
+    if (!hit) return closeNote();
+    if (rangeFrom !== null && picked) {
+      // the second click ends the section, in the hand the first note is in
+      // clicked on the other staff: the section takes both
+      const other = hit.staff === 2 ? 'lh' : 'rh';
+      const end = nextBeat((other === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '', hit.beat);
+      const startEnd = nextBeat((picked.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '', rangeFrom);
+      circle(Math.min(rangeFrom, hit.beat), Math.max(end, startEnd), bothHands || other !== picked.hand);
+      return setRangeFrom(null);
+    }
     const hand = hit.staff === 2 ? 'lh' : 'rh';
     const text = (hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '';
     const found =
@@ -81,8 +96,25 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
     setAt(found ? { hand, bar: found.bar, token: found.token, note: found.note } : null);
   };
 
+  const circle = (from: number, before: number, both: boolean) => {
+    if (!picked) return;
+    const hands = (both && piece.spec.lh ? (['rh', 'lh'] as const) : [picked.hand]).map((hand) => hand);
+    const marked = markSection(hands.map((hand) => (hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? ''), from, before);
+    const edit = { rh: piece.spec.rh, lh: piece.spec.lh, tempo: piece.spec.tempo };
+    hands.forEach((hand, i) => (edit[hand] = marked[i]));
+    changeEdit(edit);
+  };
+  const circleBar = () => {
+    if (!picked) return;
+    const text = (picked.hand === 'rh' ? piece.spec.rh : piece.spec.lh) ?? '';
+    const inBar = timedNotes(text).filter((n) => n.bar === picked.bar).map((n) => n.start);
+    const later = timedNotes(text).filter((n) => n.bar > picked.bar).map((n) => n.start);
+    circle(Math.min(...inBar), Math.min(...later), bothHands);
+  };
+
   const select = (id: string) => {
     setAt(null);
+    setRangeFrom(null);
     setSelectedId(id);
     setBeat(null);
     setOutcome(null);
@@ -211,7 +243,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
         {saveFailed && <p className="msg error">Progresul sau modificările nu s-au putut salva în browser (spațiu plin sau mod privat).</p>}
         <p className="hint">Apasă pe o notă din partitură ca să-i pui degetația, să-i schimbi valoarea sau nota, ori s-o încercuiești.</p>
         <ScoreView xml={piece.xml} highlightBeat={beat} onPick={pickNote} selected={selected} />
-        {picked && <NotePopup key={`${piece.id}:${at!.hand}`} spec={piece.spec} note={picked} unsaved={unsaved} onApply={changeEdit} onClose={() => setAt(null)} />}
+        {picked && <NotePopup key={`${piece.id}:${at!.hand}`} spec={piece.spec} note={picked} unsaved={unsaved} choosingEnd={rangeFrom !== null} bothHands={bothHands} onBothHands={setBothHands} onCircleBar={circleBar} onChooseEnd={(on) => (on && !unsaved ? setRangeFrom(picked.start) : setRangeFrom(null))} onApply={changeEdit} onClose={closeNote} />}
       </section>
     </>
   );

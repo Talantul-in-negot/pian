@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToken, noteToken, removeLast, spell, tidy } from './noteInput';
+import { appendToken, noteToken, removeLast, spell, tidy , markSection } from './noteInput';
 
 describe('writing notes by playing', () => {
   it('spells a key with sharps or flats after the key signature', () => {
@@ -181,5 +181,13 @@ describe('an arc to the next note', () => {
     expect(text).toBe('C4e^2o!~s re D4q');
     expect(listNotes(text)[0]).toMatchObject({ name: 'C4', finger: '2', circled: true, marked: true, arc: 's' });
     expect(setArc(text, at, null)).toBe('C4e^2o! re D4q');
+  });
+});
+
+describe('circling a section', () => {
+  it('circles the notes of both hands between two beats, then takes the circles away', () => {
+    const [rh, lh] = markSection(['C4q+E4q D4q | E4q~s F4q', 'C3h | C3h'], 1, 3);
+    expect([rh, lh]).toEqual(['C4q+E4q D4q! | E4q!~s F4q', 'C3h | C3h!']);
+    expect(markSection([rh, lh], 1, 3)).toEqual(['C4q+E4q D4q | E4q~s F4q', 'C3h | C3h']);
   });
 });
