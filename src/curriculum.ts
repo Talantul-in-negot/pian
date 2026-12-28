@@ -398,6 +398,16 @@ const SPECS: LevelSpec[] = [
         title: 'Îngeri mii în ceruri cântă',
         words: { 9: 'Refren' },
         lyrics: {
+          // the four verses
+          'rh:0': ['1. În-', '2. Ce-i', '3. Prun-', '4. Vi-'], 'rh:1': ['geri', 'cu', 'cul', 'no'], 'rh:2': ['mii', 'bu-', 'sfânt', 'azi'], 'rh:3': ['în', 'cu-', 'cu', 'la'],
+          'rh:4': ['ce-', 'ri-', 'chip', 'ies-'], 'rh:5.5': ['ruri', 'a', 'de', 'lea'], 'rh:6': ['cân-', 'voas-', 'soa-', 'sfân-'], 'rh:7': ['tă,', 'tră?', 're,', 'tă,'],
+          'rh:8': ['Pe', 'Voi,', 'E', 'Lau-'], 'rh:9': ['dea-', 'păs-', 'nes-', 'dă'], 'rh:10': ['su-', 'tori,', 'pus', 'să-i'], 'rh:11': ['pra', 'ce', 'de', 'a-'],
+          'rh:12': ['vă-', 'a-', 'lu-', 'duci'], 'rh:13.5': ['i-', 'u-', 'mi-', 'sme-'], 'rh:14': ['lor.', 'ziți?', 'nos.', 'rit.'], 'rh:16': ['Mun-', 'Ce', 'Sfinți', 'Via-'],
+          'rh:17': ['ții', 'a-', 'pă-', 'ța'], 'rh:18': ['bu-', 'nun-', 'rinți', 'ta'], 'rh:19': ['cu-', 'ță', 'cu', 'doar'], 'rh:20': ['roși', 'co-', 'a-', 'Lui'],
+          'rh:21.5': ['re-', 'ru-n', 'do-', 'pre-'], 'rh:22': ['pe-', 'sla-', 'ra-', 'da-'], 'rh:23': ['tă', 'vă?', 're', 'tă,'], 'rh:24': ['Ar-', 'Ce-as-', 'Îl', 'Pen-'],
+          'rh:25': ['mo-', 'cul-', 've-', 'tru'], 'rh:26': ['ni-', 'tați', 'ghea-', 'El'], 'rh:27': ['a,', 'a-', 'ză', 'e-un'], 'rh:28': ['cân-', 'șa', 'pe', 'dar'],
+          'rh:29.5': ['tul', 'ui-', 'Hris-', 'do-'], 'rh:30': ['lor.', 'miți?', 'tos.', 'rit.'],
+          // the refrain
           'rh:32': ['"Glo'], 'rh:45.5': ['ri -'], 'rh:46': ['e,'],
           'rh:48': ['S-a'], 'rh:49': ['năs -'], 'rh:50': ['cut'], 'rh:51': ['Me -'], 'rh:52': ['si -'], 'rh:54': ['a!"'],
           'rh:56': ['"Glo'], 'rh:69.5': ['ri -'], 'rh:70': ['e,'],
@@ -420,27 +430,19 @@ const SPECS: LevelSpec[] = [
         ],
         tempo: 96,
         fifths: -1,
+        // as on the sheet, with the fingerings, circles, arcs and lines put on it while learning
         rh:
-          // verse, twice (the second time with the next lines of the text)
-          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
-          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
-          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
-          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
-          // refrain "Glo-o-o-rie", its first row with the alto as on the sheet (a held note is written as tied pieces)
-          'A4q^2+C5q^4~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | ' +
-          'F4h~j+A4h F4e~j+Bb4e F4e+A4e D4e~j+G4e D4e+F4e | C4q.+G4q. C4e+C4e C4h+C4h | D4q^2+F4q^4 E4q+G4q F4q+A4q^4 F4q+Bb4q | F4h+A4h E4h+G4h | ' +
-          // the refrain again, with the ending
-          'A4q+C5q~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | ' +
+          'F4q+A4q F4q+A4q F4q+A4q F4e~j+A4e~s A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | F4q!+A4q! F4e!~j+A4e!~s E4e!+G4e! F4q!+A4q! F4e!~j+A4e!~s A4e!+C5e! | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
+          'F4q+A4q F4q+A4q F4q+A4q F4e~j+A4e~s A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | F4q!+A4q! F4e!~j+A4e!~s E4e!+G4e! F4q!+A4q! F4e!~j+A4e!~s A4e!+C5e! | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
+          'A4q^2+C5q^4~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | F4h~j+A4h F4e~j+Bb4e F4e+A4e D4e~j+G4e D4e+F4e | C4q.+G4q. C4e+C4e C4h+C4h | ' +
+          'D4q+F4q^42 E4q+G4q F4q+A4q^42 F4q+Bb4q | F4h+A4h E4h+G4h | A4q+C5q~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | ' +
           'F4h~j+A4h F4e~j+Bb4e F4e+A4e D4e~j+G4e D4e+F4e | C4q.+G4q. C4e+C4e C4h+C4h | D4q+F4q E4q+G4q F4q+A4q F4q+Bb4q | F4h+A4h E4h+G4h | C4w+F4w',
         lh:
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
-          'F3q+C4q~s Eb3q+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h+C4h~s | F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | ' +
-          'C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | D3q+A3q C3q+C4q F3q+C4q Bb2q+D4q | C3h+C4h C3h+C4h | ' +
-          'F3q+C4q~s Eb3q+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h+C4h~s | F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | ' +
-          'C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | D3q+A3q C3q+C4q F2q+C4q G2q+Bb3q | A2q+C4q~s Bb2q+C4q C3h+Bb3h | F2w+A3w',
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | F3q!+C4q! F3q!+C4q! F3q!+C4q! F3q!+C4q! | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | F3q!+C4q! F3q!+C4q! F3q!+C4q! F3q!+C4q! | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
+          "F3q+C4q'~s Eb3q'+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h=+C4h~s | F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | " +
+          'D3q+A3q C3q+C4q F3q+C4q Bb2q+D4q | C3h+C4h C3h+C4h | F3q+C4q~s Eb3q+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h=+C4h~s | ' +
+          'F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | D3q+A3q C3q+C4q F2q+C4q G2q+Bb3q | A2q+C4q~s Bb2q+C4q C3h+Bb3h | F2w+A3w',
       },
       {
         // From a printed score (Scottish song, arr. E.P.). No key signature: the B flats are written out, as printed.
