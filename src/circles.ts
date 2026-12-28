@@ -109,17 +109,15 @@ function oval(parts: SVGGraphicsElement[], className: string, color: string, pad
 export function lineNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: ScoreNote[]): void {
   if (notes.length === 0 || el.querySelector('.note-line')) return;
   const byKey = new Map(noteHeads(osmd).map((h) => [hitKey(h), h]));
-  const texts = Array.from(el.querySelectorAll('text'), (t) => t.getBBox()).sort((a, b) => b.y - a.y);
   for (const n of notes) {
     const head = byKey.get(hitKey({ beat: n.start, staff: n.staff, midi: n.midi }));
     const parent = head?.el.parentNode;
     if (!head || !parent) continue;
     const box = head.el.getBBox();
     const x = box.x + box.width / 2;
-    // it starts just above the note head and runs up beside the stem; it stops short of a number or word in its way
+    // it starts just above the note head and runs up beside the stem, across any number or word in its way
     const bottom = box.y - 6;
-    let top = bottom - 46;
-    for (const b of texts) if (x > b.x - 3 && x < b.x + b.width + 3 && b.y + b.height > top && b.y + b.height < bottom - 14) top = b.y + b.height + 2;
+    const top = bottom - 46;
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('class', 'note-line');
     line.setAttribute('x1', String(x));
