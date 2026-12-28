@@ -7,6 +7,7 @@
  *   G4h.  a dot after the length adds half (dotted half = 3 beats, dotted quarter = 1.5, dotted eighth = 0.75)
  *   rq    a rest, same lengths
  *   C3h+G3h  notes joined with + sound together (same length)
+ *   E4q'  a vertical line over the note (only a sign: it sounds the same)
  * Every measure must add up to the time signature, or building the piece throws. Only the first measure may be
  * shorter (an anacrusis, or pickup): write just the notes before the first bar line, in both hands (e.g. "C4q | ...").
  * A sixteenth with a dot is not supported (it would need a finer grid).
@@ -27,6 +28,22 @@ export interface PieceSpec {
   rows?: number[];
   /** A circle around the key signature, as a reminder. */
   circledKey?: boolean;
+  /** Words printed over a bar, by its number on the sheet. */
+  words?: Record<number, string>;
+  /** The long phrase arcs of the sheet, which no single note can carry (it may already have a tie). */
+  phrases?: Phrase[];
+  /** Text under the notes, up to four rows, by hand and the beat the note starts on: "rh:12". */
+  lyrics?: Record<string, string[]>;
+}
+
+/** An arc from one note to another; a place is "bar:beat:note", as in "9:0:C5". */
+export interface Phrase {
+  hand: 'rh' | 'lh';
+  from: string;
+  to: string;
+  above?: boolean;
+  /** Eighths under the arc that keep their own flag instead of being beamed. */
+  flags?: string[];
 }
 
 export interface Piece {
@@ -58,7 +75,7 @@ const DIVISIONS = 4; // per quarter note, so a sixteenth is 1
 const BASE: Record<string, number> = { w: 16, h: 8, q: 4, e: 2, s: 1 };
 const TYPE: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', e: 'eighth', s: '16th' };
 /** A note, optionally with the finger (1-5) to play it with after "^" (two digits stand one above the other; "o" circles them), "!" to circle the note, and last "~s" or "~j" for an arc above or below, to the next note, or further with a number: C4q^1, C4q^3o, C4q!, C4q~s, C4q~s3 (to the third note on). */
-const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5]{1,2})(o?))?(!?)(?:~([sj])(\d*))?$/;
+const NOTE_RE = /^([A-G])([#b]?)(\d)([whqes])(\.?)(?:\^([1-5]{1,2})(o?))?(!?)('?)(=?)(?:~([sj])(\d*))?$/;
 /** The finger numbers inside a circle. */
 const CIRCLED = ['①', '②', '③', '④', '⑤'];
 const REST_RE = /^r([whqes])(\.?)$/;
@@ -69,6 +86,10 @@ interface Pitch {
   octave: number;
   finger?: string;
   circled?: boolean;
+  /** A vertical line over the note, as a reminder. */
+  lined?: boolean;
+  /** A natural sign to print although the note needs none. */
+  natural?: boolean;
   /** An arc starting here: s = above, j = below. */
   arc?: string;
   /** How many notes further the arc ends (1: the next one). */
@@ -81,6 +102,8 @@ interface Pitch {
 }
 
 interface Parsed {
+  /** The text under this note, row by row. */
+  words?: string[];
   pitches: Pitch[]; // empty = rest
   length: number; // in divisions
   type: string;
@@ -126,7 +149,7 @@ function parseToken(token: string): Parsed {
     length = value;
     type = TYPE[len];
     dot = !!dotted;
-    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? [...note[6]].map((d) => CIRCLED[Number(d) - 1]).join('') : note[6]), circled: !!note[8], arc: note[9], span: Number(note[10]) || 1 });
+    if (note) pitches.push({ step: note[1], alter: note[2] === '#' ? 1 : note[2] === 'b' ? -1 : 0, octave: Number(note[3]), finger: note[6] && (note[7] ? [...note[6]].map((d) => CIRCLED[Number(d) - 1]).join('') : note[6]), circled: !!note[8], lined: !!note[9], natural: !!note[10], arc: note[11], span: Number(note[12]) || 1 });
   }
   return { pitches, length, type, dot };
 }
@@ -134,16 +157,17 @@ function parseToken(token: string): Parsed {
 function noteXml(p: Parsed, staff: number | null, voice: number, stem?: 'up' | 'down'): string {
   const tail = `<duration>${p.length}</duration><voice>${voice}</voice><type>${p.type}</type>${p.dot ? '<dot/>' : ''}${stem ? `<stem>${stem}</stem>` : ''}${staff ? `<staff>${staff}</staff>` : ''}`;
   if (p.pitches.length === 0) return `<note><rest/>${tail}</note>`;
+  const lyrics = (p.words ?? []).map((word, row) => (word ? `<lyric number="${row + 1}"><syllabic>single</syllabic><text>${esc(word)}</text></lyric>` : '')).join('');
   return p.pitches
     .map((n, i) => {
       const alter = n.alter ? `<alter>${n.alter}</alter>` : '';
-      const marks = [...(n.finger ?? '')].map((f) => `<fingering>${f}</fingering>`).join('') + (n.circled ? '<other-technical>circle</other-technical>' : '');
+      const marks = [...(n.finger ?? '')].map((f) => `<fingering>${f}</fingering>`).join('') + (n.circled ? '<other-technical>circle</other-technical>' : '') + (n.lined ? '<other-technical>line</other-technical>' : '') + (n.natural ? '<other-technical>natural</other-technical>' : '');
       const tie = (n.tieStop ? '<tie type="stop"/>' : '') + (n.tieStart ? '<tie type="start"/>' : '');
       // the arcs themselves are drawn by the app (circles.ts): the renderer puts them badly where there are two voices
       const notations = marks ? `<notations><technical>${marks}</technical></notations>` : '';
       // <tie> comes right after <duration>
       const body = tie ? tail.replace('</duration>', `</duration>${tie}`) : tail;
-      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${body}${notations}</note>`;
+      return `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${n.step}</step>${alter}<octave>${n.octave}</octave></pitch>${body}${notations}${i === 0 ? lyrics : ''}</note>`;
     })
     .join('');
 }
@@ -199,7 +223,7 @@ function linkArcs(tokens: Parsed[], staff: number | null, arcs: Arc[]): void {
       // as on a vocal score: an arc from a longer note that ends on an eighth is one syllable, the next eighth
       // is another, so the two are not beamed
       const after = tokens[end + 1];
-      if (token.length > 2 && next.length === 2 && after?.length === 2 && after.pitches.length) {
+      if (!same && token.length > 2 && next.length === 2 && after?.length === 2 && after.pitches.length) {
         const other = lowestFirst(after);
         arc.flags = [
           [beats[end], midiOf(target)],
@@ -215,39 +239,57 @@ function linkArcs(tokens: Parsed[], staff: number | null, arcs: Arc[]): void {
 const midiOf = (p: Pitch) => 12 * (p.octave + 1) + 'C D EF G A B'.indexOf(p.step) + p.alter;
 
 /**
+ * Tied notes that follow one another in one voice are printed as one longer note, as on the sheet: a dotted quarter
+ * over two eighths of the other voice, a half over four. A note that goes into the longer one comes back as null.
+ */
+function joinTied(voice: Parsed[], arcs: Arc[]): (Parsed | null)[] {
+  const out: (Parsed | null)[] = [...voice];
+  for (let i = 0; i < voice.length; i++) {
+    if (voice[i].pitches.length !== 1) continue;
+    const first = voice[i].pitches[0];
+    let last = first;
+    let length = voice[i].length;
+    let best: { end: number; last: Pitch; length: number } | null = null;
+    for (let end = i + 1; end < voice.length && last.tieStart; end++) {
+      const [next, ...others] = voice[end].pitches;
+      if (!next || others.length || height(next) !== height(last) || next.finger || next.circled || next.lined) break;
+      last = next;
+      length += voice[end].length;
+      if (WRITTEN[length]) best = { end, last, length };
+    }
+    if (!best) continue;
+    // the ties inside the longer note are not drawn; one going on from its end now starts where it does
+    for (let k = i; k < best.end; k++) {
+      const arc = voice[k].pitches[0].tieArc;
+      if (arc) arcs.splice(arcs.indexOf(arc), 1);
+    }
+    if (best.last.tieArc && first.tieArc) best.last.tieArc.from = first.tieArc.from;
+    out[i] = { ...voice[i], ...WRITTEN[best.length], length: best.length, pitches: [{ ...first, tieStart: best.last.tieStart }] };
+    out.fill(null, i + 1, best.end + 1);
+    i = best.end;
+  }
+  return out;
+}
+
+/**
  * The notes of one bar of a hand. A bar with notes struck together is written as two voices, as on a hymn sheet:
  * the lowest note of each chord with the stem down, everything else with the stem up.
  */
 function barXml(parsed: Parsed[], staff: number | null, arcs: Arc[]): string {
   const voice = staff === 2 ? 5 : 1;
   if (!parsed.some((p) => p.pitches.length > 1)) return parsed.map((p) => noteXml(p, staff, voice)).join('');
-  let upper = '';
-  let lower = '';
-  let total = 0;
-  const tops = parsed.map((p) => [...p.pitches].sort((a, b) => height(a) - height(b)));
-  let joined = false; // the upper note of this token was already written, as part of the one before
-  for (const [i, p] of parsed.entries()) {
-    const [low, ...rest] = tops[i];
-    const chord = rest.length > 0;
-    let top: Parsed = chord ? { ...p, pitches: rest } : p;
-    // two tied notes over a moving lower voice are printed as one longer note (a dotted quarter, a half)
-    const [held, ...others] = top.pitches;
-    const then = tops[i + 1];
-    const as: (typeof WRITTEN)[number] | undefined = then?.length === 2 && !others.length ? WRITTEN[p.length + parsed[i + 1].length] : undefined;
-    const next = then?.[1];
-    const skip: boolean = joined;
-    joined = !skip && !!as && !!held?.tieStart && !!next && height(next) === height(held) && !next.finger && !next.circled;
-    if (joined) {
-      top = { ...top, ...as!, length: p.length + parsed[i + 1].length, pitches: [{ ...held, tieStart: next!.tieStart }] };
-      if (held.tieArc) arcs.splice(arcs.indexOf(held.tieArc), 1);
-    }
-    if (!skip) upper += noteXml(top, staff, voice, p.pitches.length ? 'up' : undefined);
-    lower += chord
-      ? noteXml({ ...p, pitches: [low] }, staff, voice + 1, 'down')
-      : `<forward><duration>${p.length}</duration><voice>${voice + 1}</voice>${staff ? `<staff>${staff}</staff>` : ''}</forward>`;
-    total += p.length;
-  }
-  return `${upper}<backup><duration>${total}</duration></backup>${lower}`;
+  const sorted = parsed.map((p) => [...p.pitches].sort((a, b) => height(a) - height(b)));
+  const upper = parsed.map((p, i) => ({ ...p, pitches: sorted[i].length > 1 ? sorted[i].slice(1) : sorted[i] }));
+  // a single note or a rest belongs to the upper voice; the lower one only lets the time pass
+  const lower = parsed.map((p, i) => ({ ...p, pitches: sorted[i].length > 1 ? [sorted[i][0]] : [] }));
+  const forward = (p: Parsed) => `<forward><duration>${p.length}</duration><voice>${voice + 1}</voice>${staff ? `<staff>${staff}</staff>` : ''}</forward>`;
+  const upOut = joinTied(upper, arcs);
+  const up = upOut.map((p) => (p ? noteXml(p, staff, voice, p.pitches.length ? 'up' : undefined) : ''));
+  // the text goes under the upper note; under the lower one only where the upper is still held
+  const under = lower.map((p, i) => (upOut[i] ? { ...p, words: undefined } : p));
+  const down = joinTied(under, arcs).map((p) => (!p ? '' : p.pitches.length ? noteXml(p, staff, voice + 1, 'down') : forward(p)));
+  const total = parsed.reduce((sum, p) => sum + p.length, 0);
+  return `${up.join('')}<backup><duration>${total}</duration></backup>${down.join('')}`;
 }
 
 interface Bar {
@@ -256,10 +298,15 @@ interface Bar {
 }
 
 /** The first bar may be shorter than the others (an anacrusis, or pickup); every other bar must be full. */
-function measuresOf(text: string, staff: number | null, barDivisions: number, who: string, arcs: Arc[]): Bar[] {
+function measuresOf(text: string, staff: number | null, barDivisions: number, who: string, arcs: Arc[], words: (beat: number) => string[] | undefined): Bar[] {
   let first = 1; // the printed number of the first bar: 0 for a pickup
   const all = text.split('|').map((bar) => bar.trim().split(/\s+/).filter(Boolean).map(parseToken));
   linkArcs(all.flat(), staff, arcs); // across bar lines too
+  let at = 0;
+  for (const token of all.flat()) {
+    token.words = words(at / DIVISIONS);
+    at += token.length;
+  }
   return all.map((parsed, i) => {
     const sum = parsed.reduce((s, p) => s + p.length, 0);
     const fits = i === 0 ? sum > 0 && sum <= barDivisions : sum === barDivisions;
@@ -279,9 +326,21 @@ export function buildPieceXml(spec: PieceSpec): string {
   const [beats, unit] = spec.time ?? [4, 4];
   const barDivisions = ((beats * 4) / unit) * DIVISIONS;
   const arcs: Arc[] = [];
-  const rh = measuresOf(spec.rh, spec.lh ? 1 : null, barDivisions, `${spec.id} (dreapta)`, arcs);
-  const lh = spec.lh ? measuresOf(spec.lh, 2, barDivisions, `${spec.id} (stânga)`, arcs) : null;
+  const rh = measuresOf(spec.rh, spec.lh ? 1 : null, barDivisions, `${spec.id} (dreapta)`, arcs, (beat) => spec.lyrics?.[`rh:${beat}`]);
+  const lh = spec.lh ? measuresOf(spec.lh, 2, barDivisions, `${spec.id} (stânga)`, arcs, (beat) => spec.lyrics?.[`lh:${beat}`]) : null;
   if (lh && lh.length !== rh.length) throw new Error(`${spec.id}: mâna stângă are alt număr de măsuri decât dreapta`);
+  const firstNumber = rh[0].divisions < barDivisions ? 0 : 1;
+  const place = (text: string): [number, number] => {
+    const [bar, beat, name] = text.split(':');
+    const before = rh.slice(0, Number(bar) - firstNumber).reduce((sum, b) => sum + b.divisions, 0);
+    const [, step, accidental, octave] = /^([A-G])([#b]?)(\d)$/.exec(name)!;
+    return [before / DIVISIONS + Number(beat), midiOf({ step, alter: accidental === '#' ? 1 : accidental === 'b' ? -1 : 0, octave: Number(octave) } as Pitch)];
+  };
+  for (const phrase of spec.phrases ?? []) {
+    const [from, fromMidi] = place(phrase.from);
+    const [to, toMidi] = place(phrase.to);
+    arcs.push({ from, to, fromMidi, toMidi, staff: phrase.hand === 'lh' ? 2 : 1, above: !!phrase.above, flags: phrase.flags?.map(place) });
+  }
 
   const clefs = lh
     ? '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'
@@ -301,7 +360,9 @@ export function buildPieceXml(spec: PieceSpec): string {
       const left = lh ? `<backup><duration>${bar.divisions}</duration></backup>${lh[i].xml}` : '';
       const attrs = i === 0 && pickup ? ' number="0" implicit="yes"' : ` number="${pickup ? i : i + 1}"`;
       const row = spec.rows?.includes(i) ? '<print new-system="yes"/>' : '';
-      return `<measure${attrs}>${row}${i === 0 ? first : ''}${bar.xml}${left}</measure>`;
+      const text = spec.words?.[i + firstNumber];
+      const word = text ? `<direction placement="above"><direction-type><words>${esc(text)}</words></direction-type>${lh ? '<staff>1</staff>' : ''}</direction>` : '';
+      return `<measure${attrs}>${row}${i === 0 ? first : ''}${word}${bar.xml}${left}</measure>`;
     })
     .join('');
 
@@ -326,6 +387,62 @@ const SPECS: LevelSpec[] = [
     goal: 'Piese adăugate după partituri tipărite. Poți modifica oricare cu „Modifică piesa”.',
     pieces: [
       {
+        // Carol no. 272 of a hymnal (French melody), F major, written for four voices. Each hand plays two of them: the right
+        // hand soprano + alto, the left hand tenor + bass, as two notes on one stem (C3q+C4q). The verse (bars 1-8) is read
+        // in full that way. The refrain is polyphonic (the voices move on their own, with slurs and pencil marks), and the
+        // notation has one voice per hand, so there the right hand plays the soprano line and the left hand the bass voice
+        // (a simplified bass in bars 12-14 and 18-20); only the last chord is in full. In bars 4 and 8 the tenor holds a
+        // C while the bass moves; it is written as C4 played again with each bass note. The repeats are written out.
+        id: 'ingeri-mii',
+        rows: [4, 8, 12, 16], // where a new row starts, as on the printed sheet
+        title: 'Îngeri mii în ceruri cântă',
+        words: { 9: 'Refren' },
+        lyrics: {
+          'rh:32': ['"Glo'], 'rh:45.5': ['ri -'], 'rh:46': ['e,'],
+          'rh:48': ['S-a'], 'rh:49': ['năs -'], 'rh:50': ['cut'], 'rh:51': ['Me -'], 'rh:52': ['si -'], 'rh:54': ['a!"'],
+          'rh:56': ['"Glo'], 'rh:69.5': ['ri -'], 'rh:70': ['e,'],
+          'rh:72': ['S-a'], 'rh:73': ['năs -'], 'rh:74': ['cut'], 'rh:75': ['Me -'], 'rh:76': ['si'], 'rh:78': ['-'], 'rh:80': ['a!"'],
+        },
+        phrases: [
+          { hand: 'rh', from: '9:0:C5', to: '12:0:G4', above: true },
+          { hand: 'rh', from: '9:0:A4', to: '12:0:C4' },
+          { hand: 'lh', from: '9:0:C4', to: '12:1:F3', above: true },
+          { hand: 'lh', from: '9:0:F3', to: '12:1:D3', flags: ['12:1:D3', '12:1.5:D3', '12:1:F3', '12:1.5:F3'] },
+          { hand: 'rh', from: '15:0:C5', to: '18:0:G4', above: true },
+          { hand: 'rh', from: '15:0:A4', to: '18:0:C4' },
+          { hand: 'lh', from: '15:0:C4', to: '18:1:F3', above: true },
+          { hand: 'lh', from: '15:0:F3', to: '18:1:D3', flags: ['18:1:D3', '18:1.5:D3', '18:1:F3', '18:1.5:F3'] },
+          // the two held chords before the end
+          { hand: 'rh', from: '20:0:A4', to: '20:2:G4', above: true },
+          { hand: 'rh', from: '20:0:F4', to: '20:2:E4' },
+          { hand: 'lh', from: '20:0:C4', to: '20:2:Bb3', above: true },
+          { hand: 'lh', from: '20:0:A2', to: '20:2:C3' },
+        ],
+        tempo: 96,
+        fifths: -1,
+        rh:
+          // verse, twice (the second time with the next lines of the text)
+          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
+          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
+          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
+          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
+          // refrain "Glo-o-o-rie", its first row with the alto as on the sheet (a held note is written as tied pieces)
+          'A4q^2+C5q^4~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | ' +
+          'F4h~j+A4h F4e~j+Bb4e F4e+A4e D4e~j+G4e D4e+F4e | C4q.+G4q. C4e+C4e C4h+C4h | D4q^2+F4q^4 E4q+G4q F4q+A4q^4 F4q+Bb4q | F4h+A4h E4h+G4h | ' +
+          // the refrain again, with the ending
+          'A4q+C5q~s G4q+C5q F#4e~j+D5e F#4e~j+C5e F#4e~j+Bb4e F#4e+A4e | G4h~j+Bb4h G4e~j+C5e G4e~j+Bb4e G4e~j+A4e G4e+G4e | ' +
+          'F4h~j+A4h F4e~j+Bb4e F4e+A4e D4e~j+G4e D4e+F4e | C4q.+G4q. C4e+C4e C4h+C4h | D4q+F4q E4q+G4q F4q+A4q F4q+Bb4q | F4h+A4h E4h+G4h | C4w+F4w',
+        lh:
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
+          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
+          'F3q+C4q~s Eb3q+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h+C4h~s | F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | ' +
+          'C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | D3q+A3q C3q+C4q F3q+C4q Bb2q+D4q | C3h+C4h C3h+C4h | ' +
+          'F3q+C4q~s Eb3q+C4q D3h+D4h~s | G3q+D4q~s F3q+D4q E3h+C4h~s | F3q+C4q~s E3q+C4q D3q+Bb3q Bb2e+G3e~s B2e+G3e | ' +
+          'C3q!+E3q! D3e!+F3e! D3e!+F3e! E3q~j+G3q~s C3q+E3q | D3q+A3q C3q+C4q F2q+C4q G2q+Bb3q | A2q+C4q~s Bb2q+C4q C3h+Bb3h | F2w+A3w',
+      },
+      {
         // From a printed score (Scottish song, arr. E.P.). No key signature: the B flats are written out, as printed.
         // The repeats and the 1st/2nd endings are played out in full, since the notation has no repeat signs.
         // Ties are not supported, so a tied note is written as two notes (G4h. G4h and the bass F3h rq).
@@ -346,35 +463,6 @@ const SPECS: LevelSpec[] = [
           'F3h. | Bb3h. | F3h. | F3h rq | Bb3h. | C4h. | rq C4q A3q | F3h. | ' +
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq A3q Bb3q | C4h. | ' +
           'rq A3q A3q | rq A3q A3q | rq Bb3q Bb3q | rq Bb3q Bb3q | C4h. | Bb3h. | rq C4q A3q | F3h.',
-      },
-      {
-        // Carol no. 272 of a hymnal (French melody), F major, written for four voices. Each hand plays two of them: the right
-        // hand soprano + alto, the left hand tenor + bass, as two notes on one stem (C3q+C4q). The verse (bars 1-8) is read
-        // in full that way. The refrain is polyphonic (the voices move on their own, with slurs and pencil marks), and the
-        // notation has one voice per hand, so there the right hand plays the soprano line and the left hand the bass voice
-        // (a simplified bass in bars 12-14 and 18-20); only the last chord is in full. In bars 4 and 8 the tenor holds a
-        // C while the bass moves; it is written as C4 played again with each bass note. The repeats are written out.
-        id: 'ingeri-mii',
-        rows: [4, 8, 12, 16], // where a new row starts, as on the printed sheet
-        title: 'Îngeri mii în ceruri cântă',
-        tempo: 96,
-        fifths: -1,
-        rh:
-          // verse, twice (the second time with the next lines of the text)
-          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
-          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
-          'F4q+A4q F4q+A4q F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4q+A4q C4q+F4q | ' +
-          'F4q+A4q F4e+A4e E4e+G4e F4q+A4q F4e+A4e A4e+C5e | A4q.+C5q. G4e+Bb4e F4h+A4h | ' +
-          // refrain "Glo-o-o-rie", then the refrain again with the ending
-          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | ' +
-          'C5h D5e C5e Bb4e A4e | Bb4h C5e Bb4e A4e G4e | A4h Bb4e A4e G4e F4e | G4q. C4e C4h | F4q G4q A4q Bb4q | A4h G4h | C4w+F4w',
-        lh:
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | E3q.+C4q. E3e+C4e F3q+C4q F3q+A3q | ' +
-          'F3q+C4q F3q+C4q F3q+C4q F3q+C4q | C3q~j+C4q~s D3e+C4e E3e+C4e F3h+C4h | ' +
-          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | ' +
-          'F3q Eb3q D3h | G3q F3q E3h | F3q E3q D3q Bb2e B2e | C3h C3h | F3w | F3h C3h | F2w+A3w',
       },
       {
         // "We Wish You a Merry Christmas" from a printed score (G major, 3/4, with an anacrusis). The print has no repeat

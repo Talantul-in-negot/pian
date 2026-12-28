@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildPieceXml, firstBarNumber, type PieceSpec } from './curriculum';
-import { removeNote, removeRest, restToNote, setArc, setFinger, setLength, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
+import { removeNote, removeRest, restToNote, setAccidental, setArc, setFinger, setLength, setLine, setLyrics, setMark, transposeNote, type Length, type timedNotes } from './noteInput';
 import type { Edit } from './pieceEdits';
 
 const LENGTHS: { id: Length; label: string }[] = [
@@ -62,6 +62,13 @@ export function NotePopup({ spec, note, unsaved, choosingEnd, bothHands, onBothH
     const all = ((note.hand === 'rh' ? spec.rh : spec.lh) ?? '').split('|').map((b) => b.trim()).filter(Boolean);
     return all.slice(0, note.bar).reduce((n, b) => n + b.split(/\s+/).length, 0) + note.token;
   }
+
+  const under = spec.lyrics?.[`${note.hand}:${note.start}`] ?? [];
+  const writeUnder = (row: number, typed: string) => {
+    if (typed.trim() === (under[row] ?? '')) return;
+    if (unsaved) return change((t) => t); // shows why nothing can be changed now
+    onApply({ rh: spec.rh, lh: spec.lh, tempo: spec.tempo, lyrics: setLyrics(spec.lyrics ?? {}, note.hand, text, note.start, row, typed) });
+  };
 
   function change(make: (t: string) => string) {
     if (unsaved) {
@@ -126,6 +133,9 @@ export function NotePopup({ spec, note, unsaved, choosingEnd, bothHands, onBothH
         <button className="chip" aria-pressed={note.marked} onClick={() => change((t) => setMark(t, note, !note.marked))}>
           ○ încercuiește nota
         </button>
+        <button className="chip" aria-pressed={note.lined} onClick={() => change((t) => setLine(t, note, !note.lined))}>
+          │ linie deasupra
+        </button>
       </div>
       )}
       {!note.rest && (
@@ -141,6 +151,23 @@ export function NotePopup({ spec, note, unsaved, choosingEnd, bothHands, onBothH
           sus și jos
         </button>
         {choosingEnd && <span>acum apasă pe ultima notă din secțiune</span>}
+      </div>
+      )}
+      {!note.rest && (
+      <div className="practice-row">
+        Text sub notă:
+        {[0, 1, 2, 3].map((row) => (
+          <input
+            key={`${note.start}:${row}:${under[row] ?? ''}`}
+            className="syllable"
+            aria-label={`Text sub notă, rândul ${row + 1}`}
+            placeholder={`rândul ${row + 1}`}
+            defaultValue={under[row] ?? ''}
+            onBlur={(e) => writeUnder(row, e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && writeUnder(row, e.currentTarget.value)}
+          />
+        ))}
+        <span className="hint">Scrie o silabă sau un vers întreg (cu spații ori cratime) și apasă Enter: se așază pe notele următoare.</span>
       </div>
       )}
       {!note.rest && (
@@ -192,6 +219,17 @@ export function NotePopup({ spec, note, unsaved, choosingEnd, bothHands, onBothH
       ) : (
       <div className="practice-row">
         Nota:
+        {(
+          [
+            ['#', '♯ diez'],
+            ['b', '♭ bemol'],
+            ['', '♮ becar'],
+          ] as const
+        ).map(([accidental, label]) => (
+          <button key={label} className="chip" aria-pressed={(note.name[1] === '#' || note.name[1] === 'b' ? note.name[1] : '') === accidental} onClick={() => change((t) => setAccidental(t, note, accidental, spec.fifths ?? 0))}>
+            {label}
+          </button>
+        ))}
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, 1, spec.fifths ?? 0))}>▲ mai sus</button>
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, -1, spec.fifths ?? 0))}>▼ mai jos</button>
         <button className="chip" onClick={() => change((t) => transposeNote(t, note, 12, spec.fifths ?? 0))}>octava ↑</button>

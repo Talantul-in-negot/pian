@@ -1,14 +1,17 @@
 import { buildPieceXml, type Piece, type PieceSpec } from './curriculum';
 
 /** The user's own changes to the pieces of the learning path, kept in this browser only. */
-export type Edit = Pick<PieceSpec, 'rh' | 'lh' | 'tempo' | 'fifths' | 'circledKey'>;
+export type Edit = Pick<PieceSpec, 'rh' | 'lh' | 'tempo' | 'fifths' | 'circledKey' | 'lyrics'>;
 export type Edits = Record<string, Edit>;
 
 const KEY = 'pian.edits.v1';
 
+const isLyrics = (v: unknown) =>
+  !!v && typeof v === 'object' && Object.values(v).every((rows) => Array.isArray(rows) && rows.every((word) => typeof word === 'string'));
+
 const isEdit = (v: unknown): v is Edit => {
   const e = v as Edit | null;
-  return !!e && typeof e.rh === 'string' && (e.lh === undefined || typeof e.lh === 'string') && Number.isFinite(e.tempo) && (e.fifths === undefined || (Number.isInteger(e.fifths) && Math.abs(e.fifths) <= 7));
+  return !!e && typeof e.rh === 'string' && (e.lh === undefined || typeof e.lh === 'string') && Number.isFinite(e.tempo) && (e.fifths === undefined || (Number.isInteger(e.fifths) && Math.abs(e.fifths) <= 7)) && (e.lyrics === undefined || isLyrics(e.lyrics));
 };
 
 export function loadEdits(storage: Storage = localStorage): Edits {

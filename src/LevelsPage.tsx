@@ -66,7 +66,7 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
     const found = timedNotes(text).find((n) => n.bar === at.bar && n.token === at.token && n.note === at.note);
     if (found) return { ...found, hand: at.hand };
     const rest = timedRests(text).find((r) => r.bar === at.bar && r.token === at.token);
-    return rest ? { ...rest, hand: at.hand, rest: true, name: 'pauză', finger: null, circled: false, marked: false, arc: null, span: 1 } : null;
+    return rest ? { ...rest, hand: at.hand, rest: true, name: 'pauză', finger: null, circled: false, marked: false, lined: false, arc: null, span: 1 } : null;
   }, [at, piece]);
   const selected = useMemo<NoteHit | null>(
     () => (picked ? { beat: picked.start, staff: picked.hand === 'rh' ? 1 : 2, midi: picked.rest ? REST : midiOfName(picked.name) } : null),
@@ -122,9 +122,9 @@ export function LevelsPage({ midi }: { midi: MidiApi }) {
 
   const changeEdit = (edit: Edit | null) => {
     const next = { ...edits };
-    // a change of notes keeps the key signature and its circle chosen earlier
-    const { fifths, circledKey } = edits[base.id] ?? {};
-    if (edit) next[base.id] = { ...(fifths !== undefined && { fifths }), ...(circledKey !== undefined && { circledKey }), ...edit };
+    // a change of notes keeps the key signature, its circle and the text under the notes
+    const { fifths, circledKey, lyrics } = edits[base.id] ?? {};
+    if (edit) next[base.id] = { ...(fifths !== undefined && { fifths }), ...(circledKey !== undefined && { circledKey }), ...(lyrics !== undefined && { lyrics }), ...edit };
     else delete next[base.id];
     setEdits(next);
     setSaveFailed(!saveEdits(next));

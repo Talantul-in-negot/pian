@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToken, noteToken, removeLast, spell, tidy , markSection } from './noteInput';
+import { appendToken, noteToken, removeLast, spell, tidy , markSection, setLyrics, setLine, setArc, setFinger, listNotes, setAccidental } from './noteInput';
 
 describe('writing notes by playing', () => {
   it('spells a key with sharps or flats after the key signature', () => {
@@ -189,5 +189,37 @@ describe('circling a section', () => {
     const [rh, lh] = markSection(['C4q+E4q D4q | E4q~s F4q', 'C3h | C3h'], 1, 3);
     expect([rh, lh]).toEqual(['C4q+E4q D4q! | E4q!~s F4q', 'C3h | C3h!']);
     expect(markSection([rh, lh], 1, 3)).toEqual(['C4q+E4q D4q | E4q~s F4q', 'C3h | C3h']);
+  });
+});
+
+describe('text under the notes', () => {
+  it('spreads the syllables over the notes that are struck, and takes one away', () => {
+    const text = 'C4q+E4q~s D4q+E4q F4h';
+    const written = setLyrics({}, 'rh', text, 0, 1, 'Glo-ri e');
+    expect(written).toEqual({ 'rh:0': ['', 'Glo-', '', ''], 'rh:2': ['', 'ri', '', ''] });
+    expect(setLyrics(written, 'rh', text, 0, 1, '')).toEqual({ 'rh:2': ['', 'ri', '', ''] });
+  });
+});
+
+describe('the line over a note', () => {
+  it('is kept through a new finger and a new arc, and is taken away', () => {
+    const at = { bar: 0, token: 0, note: 0 };
+    const lined = setLine('C4q~s D4q', at, true);
+    expect(lined).toBe("C4q'~s D4q");
+    const changed = setArc(setFinger(lined, at, '2'), at, 'j');
+    expect(changed).toBe("C4q^2'~j D4q");
+    expect(listNotes(changed)[0]).toMatchObject({ name: 'C4', finger: '2', lined: true, arc: 'j' });
+    expect(setLine(changed, at, false)).toBe('C4q^2~j D4q');
+  });
+});
+
+describe('sharp, flat and natural', () => {
+  it('changes every tied piece of a held note, and only that note', () => {
+    const text = 'F4q~s+A4q F4q+B4q F4h';
+    expect(setAccidental(text, { bar: 0, token: 0, note: 0 }, '#')).toBe('F#4q~s+A4q F#4q+B4q F4h');
+    expect(setAccidental('Eb3q D3q', { bar: 0, token: 0, note: 0 }, '', -3)).toBe('E3q D3q');
+    const forced = setAccidental('C4q~s D4q', { bar: 0, token: 0, note: 0 }, '');
+    expect(forced).toBe('C4q=~s D4q');
+    expect(setAccidental(forced, { bar: 0, token: 0, note: 0 }, '')).toBe('C4q~s D4q');
   });
 });

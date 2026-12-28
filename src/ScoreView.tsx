@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { addNoteNames } from './scoreNames';
-import { arcsIn, circleKeys, circleNotes, drawArcs, keepFlags, noteHeads, type NoteHit } from './circles';
+import { arcsIn, circleKeys, circleNotes, lineNotes, naturalNotes, drawArcs, keepFlags, noteHeads, type NoteHit } from './circles';
 import { parseMusicXml } from './score';
 
 const EPS = 1e-3; // beats
@@ -41,9 +41,9 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   const [showNames, setShowNames] = useState(false);
   const [near, setNear] = useState(!canObserve);
   const shownXml = useMemo(() => (showNames ? addNoteNames(xml) : xml), [xml, showNames]);
-  const circled = useMemo(() => {
+  const signed = useMemo(() => {
     try {
-      return parseMusicXml(xml).notes.filter((n) => n.circled);
+      return parseMusicXml(xml).notes.filter((n) => n.circled || n.lined || n.natural);
     } catch {
       return [];
     }
@@ -75,18 +75,20 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
   useEffect(() => {
     const el = container.current;
     const osmd = osmdRef.current;
-    if (!el || !osmd || state !== 'ready' || (circled.length === 0 && !selected && !circledKey && arcs.length === 0)) return;
+    if (!el || !osmd || state !== 'ready' || (signed.length === 0 && !selected && !circledKey && arcs.length === 0)) return;
     el.querySelectorAll('.note-selected').forEach((n) => n.remove()); // the picked note may have changed
     const draw = () => {
       drawArcs(el, osmd, arcs);
-      circleNotes(el, osmd, circled, selected);
+      circleNotes(el, osmd, signed.filter((n) => n.circled), selected);
+      naturalNotes(el, osmd, signed.filter((n) => n.natural));
+      lineNotes(el, osmd, signed.filter((n) => n.lined));
       if (circledKey) circleKeys(el, osmd);
     };
     draw();
     const watch = new MutationObserver(draw);
     watch.observe(el, { childList: true, subtree: true });
     return () => watch.disconnect();
-  }, [state, circled, circledKey, arcs, selected]);
+  }, [state, signed, circledKey, arcs, selected]);
 
   /** The note head nearest to a click, within a finger's width. */
   function pick(e: React.MouseEvent) {
@@ -120,9 +122,14 @@ export function ScoreView({ xml, highlightBeat, onPick, selected }: Props) {
         const library = await import('opensheetmusicdisplay');
         const { OpenSheetMusicDisplay } = library;
         if (cancelled) return;
-        osmd = new OpenSheetMusicDisplay(el, { autoResize: false, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above', newSystemFromXML: true });
+        // in 4/4 four eighths that fill half a bar share one beam, as on the printed sheet
+        const common = /<beats>4<\/beats>\s*<beat-type>4<\/beat-type>/.test(shownXml);
+        osmd = new OpenSheetMusicDisplay(el, { ...(common && { autoBeamOptions: { groups: [[2, 4]] as [number[]] } }), autoResize: false, drawTitle: true, backend: 'svg', followCursor: false, autoBeam: true, fingeringPosition: 'above', newSystemFromXML: true });
         osmd.EngravingRules.SlurPlacementAtStems = true; // an arc clears the beam of eighths instead of cutting it
         keepFlags(library, osmd, arcsIn(shownXml));
+        // long arcs bowing into the gap from both staves need room there, or they cross
+        const long = arcsIn(shownXml).filter((arc) => arc.to - arc.from >= 4);
+        if (long.some((arc) => arc.staff === 1 && !arc.above) && long.some((arc) => arc.staff === 2 && arc.above)) osmd.EngravingRules.MinSkyBottomDistBetweenStaves = 6;
         await osmd.load(shownXml);
         if (cancelled) return;
         const rows = (shownXml.match(/new-system="yes"/g)?.length ?? 0) + 1;

@@ -127,3 +127,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* finger numbers: bold, so they stand out from the bar numbers */
 .score-canvas .osmd-fingering text { font-weight: bold; font-size: 17px; }
+
+.note-popup input.syllable {
+  width: 8.5em;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid #b9ccb4;
+  border-radius: 8px;
+}

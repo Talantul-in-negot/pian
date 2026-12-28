@@ -105,6 +105,55 @@ function oval(parts: SVGGraphicsElement[], className: string, color: string, pad
   parent.appendChild(oval);
 }
 
+/** A vertical line over each of the given notes, parallel to its stem. */
+export function lineNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: ScoreNote[]): void {
+  if (notes.length === 0 || el.querySelector('.note-line')) return;
+  const byKey = new Map(noteHeads(osmd).map((h) => [hitKey(h), h]));
+  const texts = Array.from(el.querySelectorAll('text'), (t) => t.getBBox()).sort((a, b) => b.y - a.y);
+  for (const n of notes) {
+    const head = byKey.get(hitKey({ beat: n.start, staff: n.staff, midi: n.midi }));
+    const parent = head?.el.parentNode;
+    if (!head || !parent) continue;
+    const box = head.el.getBBox();
+    const x = box.x + box.width / 2;
+    // it starts just above the note head and runs up beside the stem; it stops short of a number or word in its way
+    const bottom = box.y - 6;
+    let top = bottom - 34;
+    for (const b of texts) if (x > b.x - 3 && x < b.x + b.width + 3 && b.y + b.height > top && b.y + b.height < bottom - 14) top = b.y + b.height + 2;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('class', 'note-line');
+    line.setAttribute('x1', String(x));
+    line.setAttribute('x2', String(x));
+    line.setAttribute('y1', String(bottom));
+    line.setAttribute('y2', String(top));
+    line.setAttribute('stroke', '#c0392b');
+    line.setAttribute('stroke-width', '3.5');
+    line.setAttribute('stroke-linecap', 'round');
+    parent.appendChild(line);
+  }
+}
+
+/** A natural sign to the left of each of the given notes: the renderer prints none where the note needs none. */
+export function naturalNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: ScoreNote[]): void {
+  if (notes.length === 0 || el.querySelector('.note-natural')) return;
+  const byKey = new Map(noteHeads(osmd).map((h) => [hitKey(h), h]));
+  for (const n of notes) {
+    const head = byKey.get(hitKey({ beat: n.start, staff: n.staff, midi: n.midi }));
+    const parent = head?.el.parentNode;
+    if (!head || !parent) continue;
+    const box = head.el.getBBox();
+    const sign = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    sign.setAttribute('class', 'note-natural');
+    sign.setAttribute('x', String(box.x - 3));
+    sign.setAttribute('y', String(box.y + box.height / 2 + 7));
+    sign.setAttribute('text-anchor', 'end');
+    sign.setAttribute('font-size', '24');
+    sign.setAttribute('font-weight', 'bold');
+    sign.textContent = '\u266E';
+    parent.appendChild(sign);
+  }
+}
+
 /** Circle the given notes, and mark the one being edited. Does nothing where the rings are drawn already. */
 export function circleNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: ScoreNote[], selected?: NoteHit | null): void {
   const red = !el.querySelector(`.${CLASS}`) && notes.length > 0;
@@ -164,8 +213,11 @@ export function drawArcs(el: Element, osmd: OpenSheetMusicDisplay, arcs: Arc[]):
     };
   };
   for (const arc of arcs) {
-    const a = byKey.get(hitKey({ beat: arc.from, staff: arc.staff, midi: arc.fromMidi }));
-    const b = byKey.get(hitKey({ beat: arc.to, staff: arc.staff, midi: arc.toMidi }));
+    // a note made sharp or flat since the arc was written is still the one the arc belongs to
+    const end = (beat: number, midi: number) =>
+      byKey.get(hitKey({ beat, staff: arc.staff, midi })) ?? heads.find((h) => h.staff === arc.staff && Math.abs(h.beat - beat) < 1e-3 && h.midi !== REST && Math.abs(h.midi - midi) === 1);
+    const a = end(arc.from, arc.fromMidi);
+    const b = end(arc.to, arc.toMidi);
     const svg = a?.el.ownerSVGElement;
     if (!a || !b || !svg) continue;
     const dir = arc.above ? -1 : 1;
@@ -177,7 +229,7 @@ export function drawArcs(el: Element, osmd: OpenSheetMusicDisplay, arcs: Arc[]):
     const [x1, y1, x2, y2] = [centre(from.head), edge(from), centre(to.head), edge(to)];
     // the notes of this staff that stand in the arc's way, row by row
     const under = heads.filter((h) => h.midi !== REST && h.staff === arc.staff && h.beat >= arc.from - 1e-3 && h.beat <= arc.to + 1e-3).map(box);
-    const peakOf = (row: ReturnType<typeof box>[], ends: number[]) => further([...ends, ...row.map(edge)]) + dir * 7;
+    const peakOf = (row: ReturnType<typeof box>[], ends: number[]) => further([...ends, ...row.map(edge)]) + dir * (arc.to - arc.from >= 4 ? 18 : 7); // a long one clears the ties under it
     const sameRow = (n: ReturnType<typeof box>, y: number) => Math.abs(edge(n) - y) < 80;
     if (x2 > x1 && Math.abs(y2 - y1) < 80) {
       crescent(svg, x1, y1, x2, y2, peakOf(under, [y1, y2]), dir);

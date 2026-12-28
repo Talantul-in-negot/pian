@@ -78,6 +78,8 @@ export interface NoteRef {
   circled: boolean;
   /** A circle around the note itself. */
   marked: boolean;
+  /** A vertical line over the note. */
+  lined: boolean;
   /** An arc to a later note: above, below or none; and how many notes further it ends. */
   arc: Arc | null;
   span: number;
@@ -86,8 +88,9 @@ export interface NoteRef {
 export type Arc = 's' | 'j';
 
 const ARC = /~([sj])(\d*)$/;
-/** A note of the notation without its arc, and the arc's text. */
-const splitArc = (part: string) => [part.replace(ARC, ''), ARC.exec(part)?.[0] ?? ''] as const;
+const TAIL = /'?=?(~[sj]\d*)?$/;
+/** A note of the notation, and what comes after it: its line and its arc. */
+const splitArc = (part: string) => [part.replace(TAIL, ''), TAIL.exec(part)![0]] as const;
 
 /** Every note of a hand's text (rests left out), bar by bar. */
 export function listNotes(text: string): NoteRef[] {
@@ -96,9 +99,10 @@ export function listNotes(text: string): NoteRef[] {
       tok.startsWith('r')
         ? []
         : tok.split('+').map((whole, note) => {
-            const [part, arc] = splitArc(whole);
+            const [part, tail] = splitArc(whole);
+            const arc = ARC.exec(tail);
             const f = /\^([1-5]{1,2})(o?)!?$/.exec(part);
-            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]{1,2}o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!'), arc: (arc[1] || null) as Arc | null, span: Number(arc.slice(2)) || 1 };
+            return { bar, token, note, name: part.replace(/[whqes]\.?(\^[1-5]{1,2}o?)?!?$/, ''), finger: f ? f[1] : null, circled: !!f?.[2], marked: part.endsWith('!'), lined: tail.startsWith("'"), arc: (arc?.[1] ?? null) as Arc | null, span: Number(arc?.[2]) || 1 };
           }),
     ),
   );
@@ -171,11 +175,53 @@ export function nextBeat(text: string, beat: number): number {
   return Math.min(...[...timedNotes(text), ...timedRests(text)].map((n) => n.start).filter((start) => start > beat + 1e-3));
 }
 
+/** The beats on which the upper voice of a hand strikes a new note: the places a syllable can go. */
+export function syllableBeats(text: string): number[] {
+  const at = new Map<number, ReturnType<typeof timedNotes>>();
+  for (const n of timedNotes(text)) at.set(n.start, [...(at.get(n.start) ?? []), n]);
+  const out: number[] = [];
+  let before: ReturnType<typeof timedNotes> = [];
+  for (const [beat, notes] of at) {
+    const top = notes.reduce((a, b) => (midiOfName(b.name) > midiOfName(a.name) ? b : a));
+    if (!before.some((n) => n.name === top.name && n.arc && n.span === 1)) out.push(beat);
+    before = notes;
+  }
+  return out;
+}
+
+/**
+ * Write text under the note on `beat`, in one row (0 to 3). Several syllables, split by spaces or hyphens, go on to the
+ * notes that follow; empty text takes the syllable away.
+ */
+export function setLyrics(lyrics: Record<string, string[]>, hand: 'rh' | 'lh', text: string, beat: number, row: number, typed: string): Record<string, string[]> {
+  const words = typed.trim().split(/\s+|(?<=-)/).filter(Boolean);
+  const places = [beat, ...syllableBeats(text).filter((b) => b > beat + 1e-3)];
+  const next = { ...lyrics };
+  (words.length ? words : ['']).slice(0, places.length).forEach((word, i) => {
+    const key = `${hand}:${places[i]}`;
+    const rows = [0, 1, 2, 3].map((r) => (r === row ? word : (next[key]?.[r] ?? '')));
+    if (rows.some(Boolean)) next[key] = rows;
+    else delete next[key];
+  });
+  return next;
+}
+
 /** Draw an arc from one note to the one `span` notes further, above or below; null takes it away. */
 export function setArc(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'>, arc: Arc | null, span = 1): string {
   const all = bars(text).map((b) => b.split(/\s+/));
   const parts = all[at.bar][at.token].split('+');
-  parts[at.note] = splitArc(parts[at.note])[0] + (arc ? `~${arc}${span > 1 ? span : ''}` : '');
+  const [head, tail] = splitArc(parts[at.note]);
+  parts[at.note] = head + tail.replace(ARC, '') + (arc ? `~${arc}${span > 1 ? span : ''}` : '');
+  all[at.bar][at.token] = parts.join('+');
+  return all.map((b) => b.join(' ')).join(' | ');
+}
+
+/** Put a vertical line over one note, or take it away. */
+export function setLine(text: string, at: Pick<NoteRef, 'bar' | 'token' | 'note'>, on: boolean): string {
+  const all = bars(text).map((b) => b.split(/\s+/));
+  const parts = all[at.bar][at.token].split('+');
+  const [head, tail] = splitArc(parts[at.note]);
+  parts[at.note] = head + (on ? "'" : '') + tail.replace("'", '');
   all[at.bar][at.token] = parts.join('+');
   return all.map((b) => b.join(' ')).join(' | ');
 }
@@ -227,7 +273,7 @@ export function setLength(text: string, at: At, length: Length, dotted: boolean)
     ? `r${to}`
     : bar[at.token]
         .split('+')
-        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?(~[sj]\d*)?$)/, to))
+        .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?'?=?(~[sj]\d*)?$)/, to))
         .join('+');
   let diff = tokenBeats(bar[at.token]) - tokenBeats(changed);
   let next = at.token + 1;
@@ -250,6 +296,37 @@ export function transposeNote(text: string, at: At, steps: number, fifths = 0): 
   if (next < 21 || next > 108) return text; // off the piano
   parts[at.note] = `${spell(next, fifths)}${m[4]}`;
   all[at.bar][at.token] = parts.join('+');
+  return join(all);
+}
+
+/**
+ * Make a note sharp, flat or natural. A held note written as tied pieces changes in all of them.
+ * A natural that the key or the bar would not print by itself is asked for with "=" (asking again takes it away).
+ */
+export function setAccidental(text: string, at: At, accidental: '#' | 'b' | '', fifths = 0): string {
+  const all = tokensOf(text);
+  const picked = /^([A-G])[#b]?(\d)/.exec(all[at.bar][at.token].split('+')[at.note]);
+  if (!picked) return text;
+  const inKey = (fifths > 0 ? 'FCGDAEB'.slice(0, fifths) : 'BEADGCF'.slice(0, -fifths)).includes(picked[1]);
+  const before = all[at.bar].slice(0, at.token).some((token) => token.split('+').some((part) => new RegExp(`^${picked[1]}[#b]${picked[2]}`).test(part)));
+  const sign = accidental === '' && !inKey && !before && !splitArc(all[at.bar][at.token].split('+')[at.note])[1].includes('=');
+  const tokens = all.flatMap((bar, b) => bar.map((_, t) => ({ b, t })));
+  let note = at.note;
+  for (let i = tokens.findIndex((x) => x.b === at.bar && x.t === at.token); i >= 0 && i < tokens.length; i++) {
+    const { b, t } = tokens[i];
+    const parts = all[b][t].split('+');
+    const m = /^([A-G])[#b]?(\d)(.*)$/.exec(parts[note]);
+    if (!m) break;
+    const old = /^[A-G][#b]?\d/.exec(parts[note])![0];
+    const [head, tail] = splitArc(`${m[1]}${accidental}${m[2]}${m[3]}`);
+    const first = b === at.bar && t === at.token;
+    parts[note] = head + (tail.startsWith("'") ? "'" : '') + (sign && first ? '=' : '') + tail.replace(/^'?=?/, '');
+    all[b][t] = parts.join('+');
+    const next = tokens[i + 1];
+    if (!/~[sj]$/.test(m[3]) || !next) break; // no tie to the note that follows
+    note = all[next.b][next.t].split('+').findIndex((part) => /^[A-G][#b]?\d/.exec(part)?.[0] === old);
+    if (note < 0) break;
+  }
   return join(all);
 }
 
@@ -309,7 +386,7 @@ export function removeRest(text: string, at: At): string {
           ? `r${length}${dot}`
           : prev
               .split('+')
-              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?(~[sj]\d*)?$)/, `${length}${dot}`))
+              .map((part) => part.replace(/[whqes]\.?(?=(\^[1-5]{1,2}o?)?!?'?=?(~[sj]\d*)?$)/, `${length}${dot}`))
               .join('+');
         if (!(dot && length === 's') && Math.abs(tokenBeats(longer) - total) < 1e-9) {
           bar.splice(at.token - 1, 2, longer);

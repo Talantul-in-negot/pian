@@ -18,6 +18,10 @@ export interface ScoreNote {
   measure: number;
   /** The learner circled this note. */
   circled?: boolean;
+  /** The learner put a vertical line over this note. */
+  lined?: boolean;
+  /** A natural sign asked for on a note that needs none. */
+  natural?: boolean;
 }
 
 export interface Score {
@@ -174,7 +178,10 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
               if (!ties.has('start')) openTies.delete(key);
             } else {
               const note: ScoreNote = { midi, start: absStart, duration, part: partIndex, staff, measure: measureNo };
-              if (Array.from(el.getElementsByTagName('other-technical')).some((t) => t.textContent === 'circle')) note.circled = true;
+              const signs = Array.from(el.getElementsByTagName('other-technical'), (t) => t.textContent);
+              if (signs.includes('circle')) note.circled = true;
+              if (signs.includes('line')) note.lined = true;
+              if (signs.includes('natural')) note.natural = true;
               notes.push(note);
               if (ties.has('start')) openTies.set(key, note);
             }
@@ -188,10 +195,23 @@ export function parseMusicXml(xml: string, fallbackTitle = 'Partitură'): Score 
     measureCount = Math.max(measureCount, measures);
   });
 
-  notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+  // two voices in unison are one key: a note that sounds wholly inside another of the same pitch is not struck again
+  const same = new Map<string, ScoreNote[]>();
+  for (const n of notes) {
+    const key = `${n.part}:${n.staff}:${n.midi}`;
+    same.set(key, [...(same.get(key) ?? []), n]);
+  }
+  const inside = (n: ScoreNote, o: ScoreNote) => o !== n && o.duration > n.duration - 1e-6 && (o.duration > n.duration + 1e-6 || notes.indexOf(o) < notes.indexOf(n)) && o.start <= n.start + 1e-6 && o.start + o.duration >= n.start + n.duration - 1e-6;
+  const struck = notes.filter((n) => {
+    const keeper = same.get(`${n.part}:${n.staff}:${n.midi}`)!.find((o) => inside(n, o));
+    // the signs put on either of two notes written on one head stay with the one that is kept
+    if (keeper && keeper.start === n.start) for (const sign of ['circled', 'lined', 'natural'] as const) if (n[sign]) keeper[sign] = true;
+    return !keeper;
+  });
+  struck.sort((a, b) => a.start - b.start || a.midi - b.midi);
   const title =
     doc.getElementsByTagName('work-title')[0]?.textContent?.trim() ||
     doc.getElementsByTagName('movement-title')[0]?.textContent?.trim() ||
     fallbackTitle;
-  return { title, notes, tempo: tempo ?? 100, totalBeats, measures: measureCount, beatsPerBar: beatsPerBar ?? 4 };
+  return { title, notes: struck, tempo: tempo ?? 100, totalBeats, measures: measureCount, beatsPerBar: beatsPerBar ?? 4 };
 }
