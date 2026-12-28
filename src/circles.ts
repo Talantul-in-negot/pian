@@ -118,7 +118,7 @@ export function lineNotes(el: Element, osmd: OpenSheetMusicDisplay, notes: Score
     const x = box.x + box.width / 2;
     // it starts just above the note head and runs up beside the stem; it stops short of a number or word in its way
     const bottom = box.y - 6;
-    let top = bottom - 34;
+    let top = bottom - 46;
     for (const b of texts) if (x > b.x - 3 && x < b.x + b.width + 3 && b.y + b.height > top && b.y + b.height < bottom - 14) top = b.y + b.height + 2;
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('class', 'note-line');
